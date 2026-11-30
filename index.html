@@ -73,7 +73,17 @@
               <button id="add-contract-open" class="button button-primary" type="button"><span aria-hidden="true">＋</span> Add contract</button>
             </div>
 
-            <div class="stats-grid" aria-label="Portfolio summary">
+            <section id="install-callout" class="install-callout reveal-on-scroll" aria-label="Install ContractShield">
+              <img src="./icons/icon.svg" alt="" class="install-callout-icon">
+              <div class="install-callout-copy">
+                <p class="eyebrow">YOUR WORKSPACE, ONE TAP AWAY</p>
+                <h2>Keep important dates close.</h2>
+                <p>Install ContractShield for a quick, app-like launch. Your demo stays on this device and works offline after the first visit.</p>
+              </div>
+              <button id="install-promo-button" class="button button-install" type="button">Install on this device <span aria-hidden="true">→</span></button>
+            </section>
+
+            <div class="stats-grid reveal-on-scroll" aria-label="Portfolio summary">
               <article class="stat-card">
                 <div class="stat-top"><span class="stat-icon blue" aria-hidden="true">▤</span><span class="stat-trend neutral">Portfolio</span></div>
                 <div id="stat-contracts" class="stat-value">—</div><div class="stat-label">Active contracts</div>
@@ -96,7 +106,7 @@
               </article>
             </div>
 
-            <div class="dashboard-grid">
+            <div class="dashboard-grid reveal-on-scroll">
               <section class="panel renewals-panel" aria-labelledby="renewals-title">
                 <div class="panel-heading">
                   <div><h2 id="renewals-title">Upcoming renewals</h2><p>Keep notice windows from sneaking up.</p></div>
@@ -113,7 +123,7 @@
               </section>
             </div>
 
-            <section id="vendors" class="panel vendor-panel" aria-labelledby="vendors-title">
+            <section id="vendors" class="panel vendor-panel reveal-on-scroll" aria-labelledby="vendors-title">
               <div class="panel-heading">
                 <div><h2 id="vendors-title">Vendor exposure</h2><p>Annual value by vendor in the demo portfolio.</p></div>
                 <a class="text-link" href="#contracts">Browse contracts <span aria-hidden="true">→</span></a>
@@ -148,6 +158,24 @@
     </div>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="install-guide-backdrop" class="modal-backdrop hidden"></div>
+    <section id="install-guide" class="modal install-guide hidden" role="dialog" aria-modal="true" aria-labelledby="install-guide-title" aria-describedby="install-guide-description">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">READY WHEN YOU ARE</p>
+          <h2 id="install-guide-title" tabindex="-1">Make ContractShield one tap away</h2>
+          <p id="install-guide-description">Install the demo on this device for a focused, app-like experience.</p>
+        </div>
+        <button id="install-guide-close" class="icon-button close-button" type="button" aria-label="Close install instructions">×</button>
+      </div>
+      <div class="install-guide-content">
+        <div class="install-guide-mark"><img src="./icons/icon.svg" alt=""></div>
+        <p id="install-guide-lead" class="install-guide-lead"></p>
+        <ol id="install-steps" class="install-steps"></ol>
+        <button id="install-guide-native" class="button button-primary install-guide-native hidden" type="button">Install ContractShield</button>
+        <p class="install-guide-note">This demo keeps its sample edits in this browser on this device. It does not sync or upload contract documents.</p>
+      </div>
+    </section>
     <div id="modal-backdrop" class="modal-backdrop hidden"></div>
     <section id="contract-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description">
       <div class="modal-header"><div><p class="eyebrow">NEW AGREEMENT</p><h2 id="modal-title" tabindex="-1">Add a contract</h2><p id="modal-description">Start with the file and details you know. Review extracted information before relying on it.</p></div><button id="modal-close" class="icon-button close-button" type="button" aria-label="Close dialog">×</button></div>

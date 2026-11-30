@@ -43,7 +43,10 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.ok(response, "server should start and accept HTTP requests");
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-security-policy"), /default-src 'self'/);
-  assert.match(await response.text(), /Synthetic demo/);
+  const page = await response.text();
+  assert.match(page, /Synthetic demo/);
+  assert.match(page, /install-callout/);
+  assert.match(page, /install-guide/);
 
   const manifestResponse = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`);
   assert.equal(manifestResponse.status, 200);
@@ -66,7 +69,13 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   const appScript = await moduleResponse.text();
   assert.match(appScript, /renderDashboard/);
   assert.match(appScript, /beforeinstallprompt/);
+  assert.match(appScript, /showInstallGuide/);
   assert.doesNotMatch(appScript, /\bstyle\s*=/);
+  const stylesResponse = await fetch(`http://127.0.0.1:${port}/src/styles.css`);
+  assert.equal(stylesResponse.status, 200);
+  const styles = await stylesResponse.text();
+  assert.match(styles, /reveal-on-scroll\.is-visible/);
+  assert.match(styles, /prefers-reduced-motion:\s*reduce/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing-file`);
   assert.equal(missingResponse.status, 404);

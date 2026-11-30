@@ -2,6 +2,8 @@
 
 ContractShield is a contract operations demo for teams that need one reliable view of vendor agreements, renewal dates, notice periods, owners, and review risk. It turns scattered contract files and calendar reminders into a searchable workflow with visible evidence and a clear next action.
 
+**[Open the live demo and install ContractShield](https://p123-4.github.io/ContractShield/)** — click **Install app** or the install callout inside the app. On iPhone/iPad Safari, choose **Share → Add to Home Screen**.
+
 > **Demo data only.** Every vendor, contract, value, and clause in this repository is fictional. Do not upload confidential agreements: the demo runs entirely in your browser and does not provide production authentication, server-side storage, or document extraction.
 
 ## Run the demo

@@ -11,6 +11,8 @@ let contracts = loadContracts();
 let activeContractId = null;
 let toastTimeout;
 let deferredInstallPrompt = null;
+let revealObserver = null;
+let lastInstallTrigger = null;
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -69,6 +71,7 @@ function render() {
   renderRegister();
   $("#contract-nav-count").textContent = contracts.length;
   if (activeContractId) renderDetail(activeContractId);
+  observeScrollElements();
 }
 
 function renderDashboard() {
@@ -218,6 +221,86 @@ function showToast(message) {
   toastTimeout = setTimeout(() => toast.classList.remove("visible"), 2800);
 }
 
+function observeScrollElements() {
+  const elements = $$(".reveal-on-scroll:not(.is-visible)");
+  if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    elements.forEach((element) => element.classList.add("is-visible"));
+    return;
+  }
+  if (!revealObserver) {
+    revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -24px 0px" });
+  }
+  elements.forEach((element) => revealObserver.observe(element));
+}
+
+function showInstallGuide(trigger) {
+  lastInstallTrigger = trigger;
+  const userAgent = navigator.userAgent;
+  const isAppleMobile = /iPhone|iPad|iPod/i.test(userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(userAgent);
+  const lead = $("#install-guide-lead");
+  const steps = $("#install-steps");
+
+  if (isAppleMobile) {
+    lead.textContent = "In Safari, add this demo to your Home Screen:";
+    steps.replaceChildren(...[
+      "Tap the Share button.",
+      "Choose Add to Home Screen.",
+      "Tap Add. ContractShield will appear with your other apps.",
+    ].map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  } else if (isAndroid) {
+    lead.textContent = deferredInstallPrompt
+      ? "Your browser can install ContractShield now:"
+      : "In Chrome on Android, install this demo from the browser menu:";
+    steps.replaceChildren(...[
+      deferredInstallPrompt ? "Tap Install ContractShield below." : "Tap the menu (⋮) in the top-right corner.",
+      deferredInstallPrompt ? "Confirm the install prompt." : "Choose Install app or Add to Home screen.",
+    ].map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  } else {
+    lead.textContent = deferredInstallPrompt
+      ? "Your browser can install ContractShield now:"
+      : "In Chrome or Edge, install this demo from the address bar or browser menu:";
+    steps.replaceChildren(...[
+      deferredInstallPrompt ? "Tap Install ContractShield below." : "Choose the install icon in the address bar, or open the browser menu.",
+      deferredInstallPrompt ? "Confirm the install prompt." : "Select Install app.",
+    ].map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  }
+
+  $("#install-guide-native").classList.toggle("hidden", !deferredInstallPrompt);
+  $("#install-guide").classList.remove("hidden");
+  $("#install-guide-backdrop").classList.remove("hidden");
+  $("#install-guide-title").focus();
+}
+
+function closeInstallGuide() {
+  if ($("#install-guide").classList.contains("hidden")) return;
+  $("#install-guide").classList.add("hidden");
+  $("#install-guide-backdrop").classList.add("hidden");
+  const focusTarget = lastInstallTrigger?.closest("#install-guide") ? $("#install-app") : lastInstallTrigger;
+  if (focusTarget?.isConnected && focusTarget.offsetParent !== null) focusTarget.focus();
+}
+
+async function triggerInstall(trigger) {
+  if (!deferredInstallPrompt) {
+    showInstallGuide(trigger);
+    return;
+  }
+  const installPrompt = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  $("#install-guide-native").classList.add("hidden");
+  await installPrompt.prompt();
+  const { outcome } = await installPrompt.userChoice;
+  if (outcome === "accepted") closeInstallGuide();
+  showToast(outcome === "accepted" ? "ContractShield was added to your device." : "Installation was dismissed.");
+}
+
 function addHistory(contract, action, detail) {
   contract.history ||= [];
   contract.history.push({ date: todayISO, actor: "Jordan Davis", action, detail });
@@ -346,7 +429,8 @@ function navigate() {
   });
   if (route === "vendors") {
     $("#overview-page").classList.remove("hidden");
-    $("#vendors").scrollIntoView({ behavior: "smooth", block: "start" });
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    $("#vendors").scrollIntoView({ behavior, block: "start" });
   } else {
     window.scrollTo(0, 0);
   }
@@ -364,8 +448,13 @@ document.addEventListener("click", (event) => {
   if (reviewButton) markReviewed(reviewButton.dataset.markReviewed);
   if (event.target.closest("#drawer-close") || event.target === $("#drawer-backdrop")) closeDrawer();
   if (event.target.closest("#modal-close") || event.target.closest("#modal-cancel") || event.target === $("#modal-backdrop")) closeModal();
+  if (event.target.closest("#install-guide-close") || event.target === $("#install-guide-backdrop")) closeInstallGuide();
 });
 
+$("#install-app").addEventListener("click", (event) => triggerInstall(event.currentTarget));
+$("#install-promo-button").addEventListener("click", (event) => triggerInstall(event.currentTarget));
+$("#install-guide-native").addEventListener("click", (event) => triggerInstall(event.currentTarget));
+$("#install-guide-close").addEventListener("click", closeInstallGuide);
 $("#contract-search").addEventListener("input", renderRegister);
 $("#risk-filter").addEventListener("change", renderRegister);
 $("#contract-form").addEventListener("submit", saveNewContract);
@@ -400,14 +489,22 @@ $("#install-app").addEventListener("click", async () => {
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
+  if (!$("#install-guide").classList.contains("hidden")) {
+    $("#install-guide-native").classList.remove("hidden");
+    $("#install-guide-lead").textContent = "Your browser can install ContractShield now:";
+  }
 });
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   $("#install-app").classList.add("hidden");
+  $("#install-promo-button").classList.add("hidden");
+  $("#install-callout").classList.add("hidden");
+  closeInstallGuide();
   showToast("ContractShield was installed.");
 });
 if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) {
   $("#install-app").classList.add("hidden");
+  $("#install-callout").classList.add("hidden");
 }
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -422,9 +519,11 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeModal();
     closeDrawer();
+    closeInstallGuide();
   }
-  if (event.key === "Tab" && !$("#contract-modal").classList.contains("hidden")) {
-    const focusable = $$("button:not(:disabled), input:not(:disabled), select:not(:disabled)", $("#contract-modal")).filter((element) => element.offsetParent !== null);
+  const activeDialog = [$("#contract-modal"), $("#install-guide")].find((dialog) => !dialog.classList.contains("hidden"));
+  if (event.key === "Tab" && activeDialog) {
+    const focusable = $$("button:not(:disabled), input:not(:disabled), select:not(:disabled)", activeDialog).filter((element) => element.offsetParent !== null);
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) {
@@ -437,6 +536,7 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+document.body.classList.add("js-ready");
 render();
 navigate();
 if (storageWarning) showToast("Saved demo data could not be read; showing the fictional seed records.");
