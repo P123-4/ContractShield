@@ -16,7 +16,7 @@ test("service worker serves the versioned app shell when navigation is offline",
   const caches = {
     open: async () => cache,
     match: async (request) => assets.get(typeof request === "string" ? request : request.url) || null,
-    keys: async () => ["contractshield-shell-v11"],
+    keys: async () => ["contractshield-shell-v13"],
     delete: async () => true,
   };
   const self = {
@@ -39,7 +39,7 @@ test("service worker serves the versioned app shell when navigation is offline",
   listeners.get("install")({ waitUntil: (promise) => { installTask = promise; } });
   await installTask;
 
-  const versionedStyle = new URL("./src/styles.css?v=11", scope).href;
+  const versionedStyle = new URL("./src/styles.css?v=13", scope).href;
   const versionedScript = new URL("./src/app.js?v=11", scope).href;
   assert.ok(assets.has(versionedStyle));
   assert.ok(assets.has(versionedScript));
