@@ -161,7 +161,7 @@ function renderDashboard() {
   }, new Map());
   const vendors = [...grouped].sort((a, b) => b[1].value - a[1].value);
   $("#vendor-list").innerHTML = vendors.length ? vendors.map(([vendor, data]) => `
-    <button class="vendor-card" type="button" data-vendor-filter="${escapeHTML(vendor)}">
+    <button class="vendor-card glass" type="button" data-vendor-filter="${escapeHTML(vendor)}">
       <span class="vendor-logo ${vendorColor(vendor)}">${escapeHTML(initials(vendor))}</span>
       <span class="vendor-card-name"><strong>${escapeHTML(vendor)}</strong><small>Fictional vendor</small></span>
       <span class="vendor-card-metrics"><span><small>Annual spend</small><strong>${escapeHTML(formatMoney(data.value))}</strong></span><span><small>Active contracts</small><strong>${data.contracts}</strong></span><span><small>Avg. risk</small><strong>${Math.round(data.risk / data.contracts)}<small>/100</small></strong></span></span>
@@ -292,7 +292,7 @@ function renderKanban(results) {
       <header><span class="stage-pill ${stageClass(stage)}">${escapeHTML(stage)}</span><span>${cards.length}</span></header>
       <div class="kanban-cards">${cards.map((item) => {
         const risk = getRisk(item, todayISO);
-        return `<article class="kanban-card" draggable="true" data-drag-contract="${escapeHTML(item.id)}">
+        return `<article class="kanban-card glass" draggable="true" data-drag-contract="${escapeHTML(item.id)}">
           <button class="kanban-open" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="kanban-card-top"><strong>${escapeHTML(item.vendor)}</strong>${riskPill(item)}</span><span class="kanban-contract-name">${escapeHTML(item.name)}</span><span class="kanban-card-meta">${escapeHTML(formatDate(item.renewalDate))} · ${escapeHTML(item.owner || "Unassigned")}</span><span class="kanban-risk"><span class="risk-gauge-mini ${risk.level} score-${scoreBucket(risk.score)}"></span> Risk ${risk.score}/100</span></button>
           <label class="sr-only" for="stage-${escapeHTML(item.id)}">Move ${escapeHTML(item.vendor)} to lifecycle stage</label><select class="stage-select" id="stage-${escapeHTML(item.id)}" data-stage-select="${escapeHTML(item.id)}" data-permission="lifecycle" aria-label="Move ${escapeHTML(item.vendor)} to lifecycle stage">${LIFECYCLE_STAGES.map((option) => `<option${option === stage ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select>
         </article>`;
@@ -325,7 +325,7 @@ function renderDetail(id) {
   $("#detail-title").textContent = contract.vendor;
   $("#detail-content").innerHTML = `
     <div class="detail-title-block"><span class="vendor-logo ${vendorColor(contract.vendor)}">${escapeHTML(initials(contract.vendor))}</span><div><h3>${escapeHTML(contract.name)}</h3><span>${escapeHTML(contract.category)} · ${escapeHTML(stage)}</span></div></div>
-    <div class="detail-risk-card ${risk.level}"><div class="risk-gauge ${risk.level} score-${scoreBucket(risk.score)}" role="img" aria-label="Risk score ${risk.score} out of 100"><span>${risk.score}</span><small>/100</small></div><div class="risk-summary"><span class="eyebrow">EXPLAINABLE RISK</span><strong>${escapeHTML(risk.level)} risk</strong>${riskPill(contract)}</div></div>
+    <div class="detail-risk-card ${risk.level} glass"><div class="risk-gauge ${risk.level} score-${scoreBucket(risk.score)}" role="img" aria-label="Risk score ${risk.score} out of 100"><span>${risk.score}</span><small>/100</small></div><div class="risk-summary"><span class="eyebrow">EXPLAINABLE RISK</span><strong>${escapeHTML(risk.level)} risk</strong>${riskPill(contract)}</div></div>
     <h3 class="section-title">Risk factors</h3><ul class="factor-list">${risk.factors.map((factor) => `<li><span aria-hidden="true">•</span>${escapeHTML(factor)}</li>`).join("")}</ul>
     <h3 class="section-title">Key details</h3>
     <div class="detail-grid">
@@ -608,18 +608,19 @@ function navigate() {
 }
 
 function initializeTheme() {
-  let theme = "dark";
+  const systemTheme = window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  let storedTheme = null;
   try {
-    const stored = localStorage.getItem("contractshield-theme");
-    if (stored === "light" || stored === "dark") theme = stored;
+    storedTheme = localStorage.getItem("contractshield-theme");
   } catch {
     showToast("Theme preference will not persist in this browser.");
   }
+  const theme = storedTheme === "light" || storedTheme === "dark" ? storedTheme : systemTheme;
   document.documentElement.dataset.theme = theme;
   $("#theme-toggle").textContent = theme === "light" ? "◐" : "☼";
   $("#theme-toggle").setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
   $("#theme-toggle").title = `Switch to ${theme === "light" ? "dark" : "light"} theme`;
-  document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f5f7fb" : "#0b1220";
+  document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f3f6fc" : "#080f1c";
 }
 
 document.addEventListener("click", (event) => {
@@ -758,7 +759,7 @@ $("#theme-toggle").addEventListener("click", () => {
   $("#theme-toggle").textContent = light ? "◐" : "☼";
   $("#theme-toggle").setAttribute("aria-label", `Switch to ${light ? "dark" : "light"} theme`);
   $("#theme-toggle").title = `Switch to ${light ? "dark" : "light"} theme`;
-  document.querySelector('meta[name="theme-color"]').content = light ? "#f5f7fb" : "#0b1220";
+  document.querySelector('meta[name="theme-color"]').content = light ? "#f3f6fc" : "#080f1c";
   try { localStorage.setItem("contractshield-theme", light ? "light" : "dark"); } catch { showToast("Theme changed for this session; browser storage is unavailable."); }
 });
 $("#contract-file").addEventListener("dragover", (event) => event.preventDefault());
