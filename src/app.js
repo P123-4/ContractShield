@@ -1,7 +1,11 @@
 import { addDaysISO, canPerformAction, daysBetweenISO, getLifecycleStage, getNoticeDate, getRisk, isValidISODate, LIFECYCLE_STAGES, makeSeedContracts, STORAGE_KEY } from "./contract-data.js";
 
 document.documentElement.classList.add("js");
-const revealFailSafe = () => document.documentElement.classList.remove("js");
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!prefersReducedMotion) document.documentElement.classList.add("page-entering");
+const revealFailSafe = () => {
+  document.documentElement.classList.remove("js", "page-entering");
+};
 window.addEventListener("error", revealFailSafe, { once: true });
 window.addEventListener("unhandledrejection", revealFailSafe, { once: true });
 
@@ -1032,19 +1036,65 @@ $("#back-to-top").addEventListener("click", () => {
   else window.scrollTo({ top: 0, behavior: "smooth" });
 });
 updateScrollEffects();
+if (!prefersReducedMotion) window.setTimeout(() => document.documentElement.classList.remove("page-entering"), 850);
 
 let spotlightFrame = null;
+let magneticFrame = null;
+const magneticCTA = $(".hero-actions .button-primary");
+const supportsMagneticMotion = window.matchMedia("(hover: hover) and (pointer: fine)").matches && !prefersReducedMotion;
+if (supportsMagneticMotion) {
+  magneticCTA.addEventListener("pointermove", (event) => {
+    if (magneticFrame) return;
+    const bounds = magneticCTA.getBoundingClientRect();
+    const x = Math.max(-5, Math.min(5, ((event.clientX - bounds.left) / bounds.width - 0.5) * 10));
+    const y = Math.max(-5, Math.min(5, ((event.clientY - bounds.top) / bounds.height - 0.5) * 10));
+    magneticFrame = requestAnimationFrame(() => {
+      magneticCTA.style.setProperty("--magnetic-x", `${x.toFixed(2)}px`);
+      magneticCTA.style.setProperty("--magnetic-y", `${y.toFixed(2)}px`);
+      magneticFrame = null;
+    });
+  }, { passive: true });
+  magneticCTA.addEventListener("pointerleave", () => {
+    magneticCTA.style.setProperty("--magnetic-x", "0px");
+    magneticCTA.style.setProperty("--magnetic-y", "0px");
+  });
+}
 document.addEventListener("pointermove", (event) => {
   const card = event.target.closest(".stat-card");
   if (!card || spotlightFrame) return;
   const bounds = card.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
   const x = `${((event.clientX - bounds.left) / bounds.width) * 100}%`;
   const y = `${((event.clientY - bounds.top) / bounds.height) * 100}%`;
+  const tiltX = supportsMagneticMotion ? ((event.clientY - bounds.top) / bounds.height - 0.5) * -8 : 0;
+  const tiltY = supportsMagneticMotion ? ((event.clientX - bounds.left) / bounds.width - 0.5) * 8 : 0;
   spotlightFrame = requestAnimationFrame(() => {
     card.style.setProperty("--mx", x);
     card.style.setProperty("--my", y);
+    card.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
+    card.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
     spotlightFrame = null;
   });
+}, { passive: true });
+if (supportsMagneticMotion) {
+  $$(".stat-card").forEach((card) => card.addEventListener("pointerleave", () => {
+    card.style.setProperty("--tilt-x", "0deg");
+    card.style.setProperty("--tilt-y", "0deg");
+  }));
+}
+document.addEventListener("pointerdown", (event) => {
+  const button = event.target.closest(".button");
+  if (!button || button.disabled || event.button !== 0 || prefersReducedMotion) return;
+  const bounds = button.getBoundingClientRect();
+  const size = Math.ceil(Math.hypot(bounds.width, bounds.height) * 1.6);
+  button.querySelectorAll(".button-ripple").forEach((ripple) => ripple.remove());
+  const ripple = document.createElement("span");
+  ripple.className = "button-ripple";
+  ripple.style.setProperty("--ripple-size", `${size}px`);
+  ripple.style.setProperty("--ripple-x", `${event.clientX - bounds.left - size / 2}px`);
+  ripple.style.setProperty("--ripple-y", `${event.clientY - bounds.top - size / 2}px`);
+  ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
+  button.append(ripple);
 }, { passive: true });
 
 window.addEventListener("keydown", (event) => {

@@ -60,8 +60,8 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(page, /data-open-upload/);
   assert.match(page, /id="global-search-form"/);
   assert.match(page, /id="profile-trigger"/);
-  assert.match(page, /src\/styles\.css\?v=9/);
-  assert.match(page, /src\/app\.js\?v=9/);
+  assert.match(page, /src\/styles\.css\?v=10/);
+  assert.match(page, /src\/app\.js\?v=10/);
   assert.equal([...page.matchAll(/class="stat-card glass accent-/g)].length, 4);
 
   const manifestResponse = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`);
@@ -74,7 +74,7 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   const workerResponse = await fetch(`http://127.0.0.1:${port}/service-worker.js`);
   assert.equal(workerResponse.status, 200);
   const worker = await workerResponse.text();
-  assert.match(worker, /contractshield-shell-v9/);
+  assert.match(worker, /contractshield-shell-v10/);
   assert.match(worker, /skipWaiting/);
 
   const iconResponse = await fetch(`http://127.0.0.1:${port}/icons/icon-192.png`);
@@ -101,6 +101,9 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(appScript, /threshold: 0\.15/);
   assert.match(appScript, /scrollEffectsFrame/);
   assert.match(appScript, /data-exposure-scale/);
+  assert.match(appScript, /magneticCTA/);
+  assert.match(appScript, /button-ripple/);
+  assert.match(appScript, /tiltX/);
   assert.match(appScript, /Analyzing contract/);
   assert.match(appScript, /canPerformAction/);
   assert.doesNotMatch(appScript, /\bstyle\s*=/);
@@ -126,6 +129,11 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(styles, /animation-timeline:\s*scroll\(root block\)/);
   assert.match(styles, /back-to-top\.is-visible/);
   assert.match(styles, /scroll-progress-fill/);
+  assert.match(styles, /\.button-primary:hover::after/);
+  assert.match(styles, /button-ripple 360ms/);
+  assert.match(styles, /featured-stat/);
+  assert.match(styles, /--specular-light/);
+  assert.match(styles, /page-entering \.stats-grid/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing-file`);
   assert.equal(missingResponse.status, 404);
