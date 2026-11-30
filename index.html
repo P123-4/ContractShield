@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#080f1c">
     <meta name="description" content="A fictional contract operations demo for tracking vendor renewals, notice windows, and review risk.">
     <meta name="mobile-web-app-capable" content="yes">
@@ -13,8 +13,8 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
-    <link rel="stylesheet" href="./src/styles.css?v=10">
-    <script type="module" src="./src/app.js?v=10"></script>
+    <link rel="stylesheet" href="./src/styles.css?v=14">
+    <script type="module" src="./src/app.js?v=11"></script>
   </head>
   <body>
     <div id="scroll-progress" aria-hidden="true"><span id="scroll-progress-fill"></span></div>
@@ -171,7 +171,7 @@
               <div id="bulk-actions" class="bulk-actions glass hidden"><span id="selected-count">0 selected</span><button class="button button-secondary" type="button" data-bulk-action="review" data-permission="review">Mark reviewed</button><button class="button button-secondary" type="button" data-bulk-action="active" data-permission="lifecycle">Move to Active</button><button class="text-link-button" type="button" id="clear-selection">Clear</button></div>
               <div class="table-wrap">
                 <table>
-                  <thead><tr><th scope="col"><input id="select-all" type="checkbox" aria-label="Select all visible contracts"></th><th scope="col"><button class="sort-button" type="button" data-sort="vendor">VENDOR / CONTRACT</button></th><th scope="col"><button class="sort-button" type="button" data-sort="owner">OWNER</button></th><th scope="col"><button class="sort-button" type="button" data-sort="renewalDate">RENEWAL DATE</button></th><th scope="col"><button class="sort-button" type="button" data-sort="notice">NOTICE BY</button></th><th scope="col"><button class="sort-button" type="button" data-sort="annualValue">ANNUAL VALUE</button></th><th scope="col"><button class="sort-button" type="button" data-sort="risk">RISK</button></th><th scope="col"><button class="sort-button" type="button" data-sort="stage">LIFECYCLE</button></th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+                  <thead><tr><th scope="col"><label class="checkbox-hit-area"><input id="select-all" type="checkbox" aria-label="Select all visible contracts"></label></th><th scope="col"><button class="sort-button" type="button" data-sort="vendor">VENDOR / CONTRACT</button></th><th scope="col"><button class="sort-button" type="button" data-sort="owner">OWNER</button></th><th scope="col"><button class="sort-button" type="button" data-sort="renewalDate">RENEWAL DATE</button></th><th scope="col"><button class="sort-button" type="button" data-sort="notice">NOTICE BY</button></th><th scope="col"><button class="sort-button" type="button" data-sort="annualValue">ANNUAL VALUE</button></th><th scope="col"><button class="sort-button" type="button" data-sort="risk">RISK</button></th><th scope="col"><button class="sort-button" type="button" data-sort="stage">LIFECYCLE</button></th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                   <tbody id="contracts-table"></tbody>
                 </table>
               </div>
@@ -240,7 +240,7 @@
       </form>
     </section>
 
-    <aside id="detail-drawer" class="detail-drawer glass hidden" aria-labelledby="detail-title" aria-modal="true" role="dialog">
+    <aside id="detail-drawer" class="detail-drawer glass hidden" aria-labelledby="detail-title" aria-modal="true" role="dialog" tabindex="-1">
       <div class="drawer-header"><div><p class="eyebrow">CONTRACT OVERVIEW</p><h2 id="detail-title"></h2></div><button id="drawer-close" class="icon-button close-button" type="button" aria-label="Close contract details">×</button></div>
       <div id="detail-content" class="drawer-content"></div>
     </aside>

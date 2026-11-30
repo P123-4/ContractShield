@@ -60,8 +60,11 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(page, /data-open-upload/);
   assert.match(page, /id="global-search-form"/);
   assert.match(page, /id="profile-trigger"/);
-  assert.match(page, /src\/styles\.css\?v=10/);
-  assert.match(page, /src\/app\.js\?v=10/);
+  assert.match(page, /viewport-fit=cover/);
+  assert.match(page, /class="checkbox-hit-area"/);
+  assert.match(page, /aria-modal="true" role="dialog" tabindex="-1"/);
+  assert.match(page, /src\/styles\.css\?v=14/);
+  assert.match(page, /src\/app\.js\?v=11/);
   assert.equal([...page.matchAll(/class="stat-card glass accent-/g)].length, 4);
 
   const manifestResponse = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`);
@@ -74,7 +77,9 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   const workerResponse = await fetch(`http://127.0.0.1:${port}/service-worker.js`);
   assert.equal(workerResponse.status, 200);
   const worker = await workerResponse.text();
-  assert.match(worker, /contractshield-shell-v10/);
+  assert.match(worker, /contractshield-shell-v14/);
+  assert.match(worker, /src\/styles\.css\?v=14/);
+  assert.match(worker, /src\/app\.js\?v=11/);
   assert.match(worker, /skipWaiting/);
 
   const iconResponse = await fetch(`http://127.0.0.1:${port}/icons/icon-192.png`);
@@ -104,6 +109,10 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(appScript, /magneticCTA/);
   assert.match(appScript, /button-ripple/);
   assert.match(appScript, /tiltX/);
+  assert.match(appScript, /const profileMenuOpen/);
+  assert.match(appScript, /#detail-drawer/);
+  assert.match(appScript, /restoreFocusAfterClose/);
+  assert.match(appScript, /getClientRects\(\)\.length > 0/);
   assert.match(appScript, /Analyzing contract/);
   assert.match(appScript, /canPerformAction/);
   assert.doesNotMatch(appScript, /\bstyle\s*=/);
@@ -134,6 +143,14 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(styles, /featured-stat/);
   assert.match(styles, /--specular-light/);
   assert.match(styles, /page-entering \.stats-grid/);
+  assert.match(styles, /@media \(max-width: 820px\)/);
+  assert.match(styles, /@media \(max-width: 740px\)[\s\S]*inset: auto 0 0/);
+  assert.match(styles, /\.page-heading > div:first-child \{\s*width: 100%; min-width: 0;\s*\}/);
+  assert.match(styles, /safe-area-inset-bottom/);
+  assert.match(styles, /\.table-wrap tbody tr[\s\S]*display: grid/);
+  assert.match(styles, /@media \(hover: none\)/);
+  assert.match(styles, /@media \(hover: none\)[\s\S]*min-width: 2\.75rem/);
+  assert.match(styles, /--shadow-button/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing-file`);
   assert.equal(missingResponse.status, 404);
