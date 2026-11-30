@@ -123,7 +123,7 @@ function renderDashboard() {
   }).sort((a, b) => getDaysToRenewal(a) - getDaysToRenewal(b));
   const highRisk = active.filter((item) => getRisk(item, todayISO).level === "high").sort((a, b) => getRisk(b, todayISO).score - getRisk(a, todayISO).score);
   countUp($("#stat-renewals"), approaching.length);
-  countUp($("#stat-risk"), highRisk.length);
+  countUp($("#stat-high-risk"), highRisk.length);
   countUp($("#stat-arr"), active.reduce((sum, item) => sum + Number(item.annualValue || 0), 0), formatMoney);
   countUp($("#stat-unowned"), active.filter((item) => !item.owner?.trim()).length);
 

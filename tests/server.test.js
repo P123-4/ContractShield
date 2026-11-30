@@ -54,6 +54,8 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(page, /data-open-upload/);
   assert.match(page, /id="global-search-form"/);
   assert.match(page, /id="profile-trigger"/);
+  assert.match(page, /src\/styles\.css\?v=7/);
+  assert.match(page, /src\/app\.js\?v=7/);
   assert.equal([...page.matchAll(/class="stat-card glass accent-/g)].length, 4);
 
   const manifestResponse = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`);
@@ -65,7 +67,9 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
 
   const workerResponse = await fetch(`http://127.0.0.1:${port}/service-worker.js`);
   assert.equal(workerResponse.status, 200);
-  assert.match(await workerResponse.text(), /skipWaiting/);
+  const worker = await workerResponse.text();
+  assert.match(worker, /contractshield-shell-v7/);
+  assert.match(worker, /skipWaiting/);
 
   const iconResponse = await fetch(`http://127.0.0.1:${port}/icons/icon-192.png`);
   assert.equal(iconResponse.status, 200);
