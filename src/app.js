@@ -22,6 +22,8 @@ let toastTimeout;
 let deferredInstallPrompt = null;
 let revealObserver = null;
 let lastInstallTrigger = null;
+let lastModalTrigger = null;
+let lastDrawerTrigger = null;
 let registerView = "table";
 let sortBy = "renewalDate";
 let sortDirection = "asc";
@@ -287,7 +289,7 @@ function renderRegister() {
       ? `<span class="owner-avatar" title="${escapeHTML(item.owner)}" aria-label="Owner: ${escapeHTML(item.owner)}">${escapeHTML(initials(item.owner))}</span>`
       : `<span class="owner-missing">Unassigned</span>`;
     return `<tr class="contract-row" data-reveal="slide-right" data-reveal-delay="${Math.min(index * 70, 420)}">
-      <td data-label="Select"><input class="row-select" type="checkbox" data-select-contract="${escapeHTML(item.id)}" aria-label="Select ${escapeHTML(item.vendor)} contract"${selectedContracts.has(item.id) ? " checked" : ""}></td>
+      <td data-label="Select"><label class="checkbox-hit-area"><input class="row-select" type="checkbox" data-select-contract="${escapeHTML(item.id)}" aria-label="Select ${escapeHTML(item.vendor)} contract"${selectedContracts.has(item.id) ? " checked" : ""}></label></td>
       <td class="contract-cell" data-label="Vendor / contract"><button class="contract-name-button" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span class="contract-cell-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span></button></td>
       <td data-label="Owner"><span class="owner-cell">${ownerMarkup}</span></td>
       <td data-label="Renewal"><span class="date-cell">${escapeHTML(formatDate(item.renewalDate))}</span></td>
@@ -449,8 +451,14 @@ function markValidationFields(inputs) {
   });
 }
 
-function openDrawer(id) {
+function restoreFocusAfterClose(trigger) {
+  const anotherDialogOpen = $$(".modal, .detail-drawer").some((dialog) => !dialog.classList.contains("hidden"));
+  if (!anotherDialogOpen && trigger?.isConnected && !trigger.disabled && trigger.offsetParent !== null) trigger.focus();
+}
+
+function openDrawer(id, trigger = document.activeElement) {
   activeContractId = id;
+  lastDrawerTrigger = trigger;
   cancelExitAnimation($("#detail-drawer"));
   $("#drawer-backdrop").classList.remove("hidden");
   $("#drawer-backdrop").classList.remove("is-closing");
@@ -466,6 +474,9 @@ function closeDrawer() {
   closeWithAnimation($("#detail-drawer"), "drawer-leave", () => {
     $("#drawer-backdrop").classList.add("hidden");
     $("#drawer-backdrop").classList.remove("is-closing");
+    const trigger = lastDrawerTrigger;
+    lastDrawerTrigger = null;
+    restoreFocusAfterClose(trigger);
   });
 }
 
@@ -587,8 +598,9 @@ function addHistory(contract, action, detail) {
   contract.history.push({ date: todayISO, actor: "Jordan Davis", action, detail });
 }
 
-function openModal() {
+function openModal(trigger = document.activeElement) {
   if (!hasPermission("create")) return showToast("Only the Administrator demo role can add contracts.");
+  lastModalTrigger = trigger;
   cancelExitAnimation($("#contract-modal"));
   $("#modal-backdrop").classList.remove("hidden", "is-closing");
   $("#contract-modal").classList.remove("hidden");
@@ -608,7 +620,10 @@ function closeModal(onClosed = () => {}) {
   closeWithAnimation($("#contract-modal"), "modal-leave", () => {
     $("#modal-backdrop").classList.add("hidden");
     $("#modal-backdrop").classList.remove("is-closing");
-    onClosed();
+    const trigger = lastModalTrigger;
+    lastModalTrigger = null;
+    onClosed(trigger);
+    restoreFocusAfterClose(trigger);
   });
 }
 
@@ -678,7 +693,7 @@ function saveNewContract(event) {
   saveContracts();
   render();
   showToast("Contract added. Review the metadata before relying on it.", "success");
-  closeModal(() => openDrawer(id));
+  closeModal((trigger) => openDrawer(id, trigger));
 }
 
 function saveDetail(id) {
@@ -784,6 +799,10 @@ function setProfileMenuOpen(open, returnFocus = false) {
   if (returnFocus) trigger.focus();
 }
 
+$(".profile-menu-wrap").addEventListener("focusout", (event) => {
+  if (!event.currentTarget.contains(event.relatedTarget)) setProfileMenuOpen(false);
+});
+
 document.addEventListener("click", (event) => {
   const profileTrigger = event.target.closest("#profile-trigger");
   if (profileTrigger) {
@@ -791,7 +810,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (!event.target.closest(".profile-menu-wrap")) setProfileMenuOpen(false);
-  if (event.target.closest("#reset-demo")) setProfileMenuOpen(false);
+  if (event.target.closest("#reset-demo")) setProfileMenuOpen(false, true);
 
   const riskChip = event.target.closest("[data-risk-filter]");
   if (riskChip) {
@@ -801,9 +820,9 @@ document.addEventListener("click", (event) => {
   }
 
   const openButton = event.target.closest("[data-open-contract]");
-  if (openButton) openDrawer(openButton.dataset.openContract);
-  if (event.target.closest(".add-contract-trigger") || event.target.closest("#add-contract-open")) openModal();
-  if (event.target.closest("[data-open-upload]")) openModal();
+  if (openButton) openDrawer(openButton.dataset.openContract, openButton);
+  const modalTrigger = event.target.closest(".add-contract-trigger, #add-contract-open, [data-open-upload]");
+  if (modalTrigger) openModal(modalTrigger);
   const saveButton = event.target.closest("[data-save-contract]");
   if (saveButton) saveDetail(saveButton.dataset.saveContract);
   const resolveButton = event.target.closest("[data-resolve-alert]");
@@ -948,7 +967,7 @@ $("#reset-demo").addEventListener("click", () => {
 });
 $("#role-select").addEventListener("change", (event) => {
   applyRolePermissions(activeContractId && contracts.find((item) => item.id === activeContractId));
-  setProfileMenuOpen(false);
+  setProfileMenuOpen(false, true);
   showToast(`${event.target.value} role preview updated. This is not authentication.`);
 });
 $("#theme-toggle").addEventListener("click", () => {
@@ -1010,6 +1029,7 @@ if ("serviceWorker" in navigator) {
 }
 window.addEventListener("hashchange", navigate);
 const topbar = $(".topbar");
+const supportsScrollParallax = window.matchMedia("(hover: hover) and (pointer: fine)").matches && !prefersReducedMotion;
 let scrollEffectsFrame = 0;
 const updateScrollEffects = () => {
   if (scrollEffectsFrame) return;
@@ -1018,8 +1038,10 @@ const updateScrollEffects = () => {
     const scrollRange = document.documentElement.scrollHeight - window.innerHeight;
     const progress = scrollRange > 0 ? Math.min(1, Math.max(0, scrollTop / scrollRange)) : 0;
     $("#scroll-progress-fill").style.transform = `scaleX(${progress})`;
-    document.body.style.setProperty("--scroll-drift-y", `${(-Math.min(scrollTop, 480) * 0.035).toFixed(2)}px`);
-    document.body.style.setProperty("--scroll-drift-reverse", `${(Math.min(scrollTop, 480) * 0.025).toFixed(2)}px`);
+    if (supportsScrollParallax) {
+      document.body.style.setProperty("--scroll-drift-y", `${(-Math.min(scrollTop, 480) * 0.035).toFixed(2)}px`);
+      document.body.style.setProperty("--scroll-drift-reverse", `${(Math.min(scrollTop, 480) * 0.025).toFixed(2)}px`);
+    }
     topbar.classList.toggle("is-scrolled", scrollTop > 10);
     const backToTop = $("#back-to-top");
     const visible = scrollTop > 600;
@@ -1040,44 +1062,57 @@ if (!prefersReducedMotion) window.setTimeout(() => document.documentElement.clas
 
 let spotlightFrame = null;
 let magneticFrame = null;
+let spotlightPointer = null;
+let magneticPointer = null;
 const magneticCTA = $(".hero-actions .button-primary");
 const supportsMagneticMotion = window.matchMedia("(hover: hover) and (pointer: fine)").matches && !prefersReducedMotion;
 if (supportsMagneticMotion) {
   magneticCTA.addEventListener("pointermove", (event) => {
+    magneticPointer = { x: event.clientX, y: event.clientY };
     if (magneticFrame) return;
-    const bounds = magneticCTA.getBoundingClientRect();
-    const x = Math.max(-5, Math.min(5, ((event.clientX - bounds.left) / bounds.width - 0.5) * 10));
-    const y = Math.max(-5, Math.min(5, ((event.clientY - bounds.top) / bounds.height - 0.5) * 10));
     magneticFrame = requestAnimationFrame(() => {
+      const bounds = magneticCTA.getBoundingClientRect();
+      const x = Math.max(-5, Math.min(5, ((magneticPointer.x - bounds.left) / bounds.width - 0.5) * 10));
+      const y = Math.max(-5, Math.min(5, ((magneticPointer.y - bounds.top) / bounds.height - 0.5) * 10));
       magneticCTA.style.setProperty("--magnetic-x", `${x.toFixed(2)}px`);
       magneticCTA.style.setProperty("--magnetic-y", `${y.toFixed(2)}px`);
       magneticFrame = null;
     });
   }, { passive: true });
   magneticCTA.addEventListener("pointerleave", () => {
+    if (magneticFrame) cancelAnimationFrame(magneticFrame);
+    magneticFrame = null;
+    magneticPointer = null;
     magneticCTA.style.setProperty("--magnetic-x", "0px");
     magneticCTA.style.setProperty("--magnetic-y", "0px");
   });
-}
-document.addEventListener("pointermove", (event) => {
-  const card = event.target.closest(".stat-card");
-  if (!card || spotlightFrame) return;
-  const bounds = card.getBoundingClientRect();
-  if (!bounds.width || !bounds.height) return;
-  const x = `${((event.clientX - bounds.left) / bounds.width) * 100}%`;
-  const y = `${((event.clientY - bounds.top) / bounds.height) * 100}%`;
-  const tiltX = supportsMagneticMotion ? ((event.clientY - bounds.top) / bounds.height - 0.5) * -8 : 0;
-  const tiltY = supportsMagneticMotion ? ((event.clientX - bounds.left) / bounds.width - 0.5) * 8 : 0;
-  spotlightFrame = requestAnimationFrame(() => {
-    card.style.setProperty("--mx", x);
-    card.style.setProperty("--my", y);
-    card.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
-    card.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
-    spotlightFrame = null;
+  document.addEventListener("pointermove", (event) => {
+    const card = event.target.closest(".stat-card");
+    if (!card) return;
+    spotlightPointer = { card, x: event.clientX, y: event.clientY };
+    if (spotlightFrame) return;
+    spotlightFrame = requestAnimationFrame(() => {
+      const { card: activeCard, x: pointerX, y: pointerY } = spotlightPointer;
+      const bounds = activeCard.getBoundingClientRect();
+      if (bounds.width && bounds.height) {
+        const x = `${((pointerX - bounds.left) / bounds.width) * 100}%`;
+        const y = `${((pointerY - bounds.top) / bounds.height) * 100}%`;
+        const tiltX = ((pointerY - bounds.top) / bounds.height - 0.5) * -8;
+        const tiltY = ((pointerX - bounds.left) / bounds.width - 0.5) * 8;
+        activeCard.style.setProperty("--mx", x);
+        activeCard.style.setProperty("--my", y);
+        activeCard.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
+        activeCard.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
+      }
+      spotlightFrame = null;
+    });
   });
-}, { passive: true });
-if (supportsMagneticMotion) {
   $$(".stat-card").forEach((card) => card.addEventListener("pointerleave", () => {
+    if (spotlightPointer?.card === card) {
+      if (spotlightFrame) cancelAnimationFrame(spotlightFrame);
+      spotlightFrame = null;
+      spotlightPointer = null;
+    }
     card.style.setProperty("--tilt-x", "0deg");
     card.style.setProperty("--tilt-y", "0deg");
   }));
@@ -1099,22 +1134,31 @@ document.addEventListener("pointerdown", (event) => {
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    closeModal();
-    closeDrawer();
-    closeInstallGuide();
+    const activeDialog = [$("#install-guide"), $("#contract-modal"), $("#detail-drawer")]
+      .find((dialog) => !dialog.classList.contains("hidden"));
+    const profileMenuOpen = $("#profile-trigger").getAttribute("aria-expanded") === "true";
+    if (activeDialog === $("#install-guide")) closeInstallGuide();
+    else if (activeDialog === $("#contract-modal")) closeModal();
+    else if (activeDialog === $("#detail-drawer")) closeDrawer();
+    else if (profileMenuOpen) setProfileMenuOpen(false, true);
+    if (activeDialog || profileMenuOpen) event.preventDefault();
+    return;
   }
-  const activeDialog = [$("#contract-modal"), $("#install-guide")].find((dialog) => !dialog.classList.contains("hidden"));
-  if (event.key === "Escape" && $("#profile-trigger").getAttribute("aria-expanded") === "true") {
-    setProfileMenuOpen(false, true);
-  }
-  if (event.key === "Tab" && activeDialog) {
-    const focusable = $$("button:not(:disabled), input:not(:disabled), select:not(:disabled)", activeDialog).filter((element) => element.offsetParent !== null);
+  if (event.key === "Tab") {
+    const activeDialog = [$("#install-guide"), $("#contract-modal"), $("#detail-drawer")]
+      .find((dialog) => !dialog.classList.contains("hidden"));
+    if (!activeDialog) return;
+    const focusable = $$("a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])", activeDialog)
+      .filter((element) => element.getClientRects().length > 0 && !element.closest("[aria-hidden='true']"));
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    if (!focusable.length) {
+      event.preventDefault();
+      activeDialog.focus();
+    } else if (event.shiftKey && (!activeDialog.contains(document.activeElement) || document.activeElement === first)) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && (!activeDialog.contains(document.activeElement) || document.activeElement === last)) {
       event.preventDefault();
       first.focus();
     }

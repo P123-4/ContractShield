@@ -1,11 +1,11 @@
-const CACHE_NAME = "contractshield-shell-v10";
+const CACHE_NAME = "contractshield-shell-v11";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./src/app.js",
+  "./src/app.js?v=11",
   "./src/contract-data.js",
-  "./src/styles.css",
+  "./src/styles.css?v=11",
   "./docs/requirements.md",
   "./icons/icon.svg",
   "./icons/icon-192.png",
