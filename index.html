@@ -13,8 +13,8 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
-    <link rel="stylesheet" href="./src/styles.css?v=7">
-    <script type="module" src="./src/app.js?v=7"></script>
+    <link rel="stylesheet" href="./src/styles.css?v=8">
+    <script type="module" src="./src/app.js?v=8"></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -151,8 +151,14 @@
             <section class="panel register-panel glass" aria-label="Contract register">
               <div class="register-toolbar">
                 <label class="search-box"><span aria-hidden="true">⌕</span><span class="sr-only">Search contracts</span><input id="contract-search" type="search" placeholder="Search contracts, vendors, owners..." autocomplete="off"></label>
+                <div id="risk-filter-chips" class="risk-filter-chips" role="group" aria-label="Filter by risk" data-active="all">
+                  <button class="filter-chip" type="button" data-risk-filter="all" aria-pressed="true">All risk</button>
+                  <button class="filter-chip" type="button" data-risk-filter="high" aria-pressed="false">High</button>
+                  <button class="filter-chip" type="button" data-risk-filter="medium" aria-pressed="false">Medium</button>
+                  <button class="filter-chip" type="button" data-risk-filter="low" aria-pressed="false">Low</button>
+                </div>
                 <label class="sr-only" for="risk-filter">Filter by risk</label>
-                <select id="risk-filter" class="filter-select"><option value="all">All risk levels</option><option value="high">High risk</option><option value="medium">Medium risk</option><option value="low">Low risk</option></select>
+                <select id="risk-filter" class="sr-only" aria-hidden="true" tabindex="-1"><option value="all">All risk levels</option><option value="high">High risk</option><option value="medium">Medium risk</option><option value="low">Low risk</option></select>
                 <label class="sr-only" for="category-filter">Filter by category</label>
                 <select id="category-filter" class="filter-select"><option value="all">All categories</option></select>
                 <div class="view-switch glass" role="group" aria-label="Register view">
@@ -169,14 +175,29 @@
                 </table>
               </div>
               <div id="kanban-board" class="kanban-board hidden"></div>
-              <div id="empty-results" class="empty-state hidden"><span aria-hidden="true">⌕</span><strong>No contracts found</strong><p>Try a different search or risk filter.</p><button id="clear-search" class="text-link-button" type="button">Clear filters</button></div>
+              <div id="empty-results" class="empty-state hidden">
+                <svg class="empty-illustration" viewBox="0 0 96 76" aria-hidden="true">
+                  <path class="empty-paper" d="M24 8h34l14 14v43a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4Z"></path>
+                  <path class="empty-fold" d="M58 8v14h14"></path>
+                  <path class="empty-line" d="M32 35h26M32 45h20"></path>
+                  <circle class="empty-lens" cx="65" cy="54" r="13"></circle>
+                  <path class="empty-handle" d="m75 64 9 8"></path>
+                </svg>
+                <strong>No contracts found</strong>
+                <p>Try a different search or risk filter.</p>
+                <button id="clear-search" class="text-link-button" type="button">Clear filters</button>
+              </div>
             </section>
           </section>
         </main>
       </div>
     </div>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast glass" role="status" aria-live="polite" aria-atomic="true">
+      <span class="toast-icon" aria-hidden="true"></span>
+      <span id="toast-message"></span>
+      <span class="toast-progress" aria-hidden="true"></span>
+    </div>
     <div id="install-guide-backdrop" class="modal-backdrop hidden"></div>
     <section id="install-guide" class="modal install-guide glass hidden" role="dialog" aria-modal="true" aria-labelledby="install-guide-title" aria-describedby="install-guide-description">
       <div class="modal-header">
@@ -206,12 +227,12 @@
         </label>
         <div id="analysis-status" class="analysis-status hidden" role="status" aria-live="polite"></div>
         <div class="form-grid">
-          <label>Vendor name <input name="vendor" required maxlength="100" placeholder="e.g. Northstar Analytics"></label>
-          <label>Contract name <input name="name" required maxlength="120" placeholder="e.g. Data platform subscription"></label>
-          <label>Contract owner <input name="owner" maxlength="100" placeholder="Assign an owner"></label>
-          <label>Annual value (USD) <input name="value" type="number" min="0" step="100" value="0" required></label>
-          <label>Renewal date <input name="renewalDate" type="date" required></label>
-          <label>Notice period (days) <input name="noticeDays" type="number" min="0" max="1095" value="30" required></label>
+          <label class="form-field floating-field"><span class="field-label">Vendor name</span><input name="vendor" required maxlength="100" placeholder="e.g. Northstar Analytics"></label>
+          <label class="form-field floating-field"><span class="field-label">Contract name</span><input name="name" required maxlength="120" placeholder="e.g. Data platform subscription"></label>
+          <label class="form-field floating-field"><span class="field-label">Contract owner</span><input name="owner" maxlength="100" placeholder="Assign an owner"></label>
+          <label class="form-field floating-field"><span class="field-label">Annual value (USD)</span><input name="value" type="number" min="0" step="100" value="0" required></label>
+          <label class="form-field floating-field"><span class="field-label">Renewal date</span><input name="renewalDate" type="date" required></label>
+          <label class="form-field floating-field"><span class="field-label">Notice period (days)</span><input name="noticeDays" type="number" min="0" max="1095" value="30" required></label>
         </div>
         <div class="review-note"><span aria-hidden="true">ⓘ</span> New records are marked <strong>Needs review</strong>. The demo does not extract document contents.</div>
         <div class="modal-actions"><button id="modal-cancel" class="button button-secondary" type="button">Cancel</button><button class="button button-primary" type="submit">Add to portfolio</button></div>

@@ -18,6 +18,7 @@ let sortBy = "renewalDate";
 let sortDirection = "asc";
 const selectedContracts = new Set();
 let analysisTimeout;
+const exitAnimationHandlers = new WeakMap();
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -97,12 +98,19 @@ function hasPermission(action, contract) {
 
 function riskPill(contract) {
   const risk = getRisk(contract, todayISO);
-  return `<span class="risk-pill ${risk.level}"><span aria-hidden="true">●</span> ${risk.level} <span class="risk-score">${risk.score}</span></span>`;
+  return `<span class="risk-pill ${risk.level}" aria-label="${escapeHTML(risk.level)} risk, score ${risk.score} out of 100"><span class="risk-dot" aria-hidden="true"></span>${escapeHTML(risk.level)}<span class="risk-score">${risk.score}</span></span>`;
 }
 
 function initials(name) {
   const parts = (name || "Unassigned").trim().split(/\s+/);
   return parts.slice(0, 2).map((part) => part[0] || "").join("").toUpperCase();
+}
+
+function syncFloatingLabels(root) {
+  $$(".floating-field", root).forEach((label) => {
+    const input = $("input", label);
+    label.classList.toggle("has-value", Boolean(input.value));
+  });
 }
 
 function render() {
@@ -231,6 +239,7 @@ function changeLifecycleStage(id, stage) {
 }
 
 function renderRegister() {
+  syncRiskFilterChips();
   const query = ($("#contract-search")?.value || "").trim().toLowerCase();
   const riskFilter = $("#risk-filter")?.value || "all";
   const categoryFilter = $("#category-filter")?.value || "all";
@@ -256,20 +265,21 @@ function renderRegister() {
   $("#results-count").textContent = `${results.length} ${results.length === 1 ? "contract" : "contracts"}`;
   $("#contracts-table").innerHTML = results.map((item) => {
     const notice = getNoticeDate(item);
+    const noticeDays = getDaysToNotice(item);
     const stage = getLifecycleStage(item, todayISO);
     const ownerMarkup = item.owner
-      ? `<span class="owner-avatar">${escapeHTML(initials(item.owner))}</span>${escapeHTML(item.owner)}`
+      ? `<span class="owner-avatar" title="${escapeHTML(item.owner)}" aria-label="Owner: ${escapeHTML(item.owner)}">${escapeHTML(initials(item.owner))}</span>`
       : `<span class="owner-missing">Unassigned</span>`;
-    return `<tr>
-      <td><input class="row-select" type="checkbox" data-select-contract="${escapeHTML(item.id)}" aria-label="Select ${escapeHTML(item.vendor)} contract"${selectedContracts.has(item.id) ? " checked" : ""}></td>
-      <td><button class="contract-name-button" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span class="contract-cell-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span></button></td>
-      <td><span class="owner-cell">${ownerMarkup}</span></td>
-      <td>${escapeHTML(formatDate(item.renewalDate))}</td>
-      <td><span class="${daysBetweenISO(todayISO, notice) <= 30 ? "date-urgent" : ""}">${escapeHTML(formatDate(notice))}</span></td>
-      <td class="value-cell">${escapeHTML(formatMoney(item.annualValue))}</td>
-      <td>${riskPill(item)}</td>
-      <td><span class="stage-pill ${stageClass(stage)}">${escapeHTML(stage)}</span></td>
-      <td><button class="row-more" type="button" data-open-contract="${escapeHTML(item.id)}" aria-label="View ${escapeHTML(item.vendor)} contract">···</button></td>
+    return `<tr class="contract-row">
+      <td data-label="Select"><input class="row-select" type="checkbox" data-select-contract="${escapeHTML(item.id)}" aria-label="Select ${escapeHTML(item.vendor)} contract"${selectedContracts.has(item.id) ? " checked" : ""}></td>
+      <td class="contract-cell" data-label="Vendor / contract"><button class="contract-name-button" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span class="contract-cell-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span></button></td>
+      <td data-label="Owner"><span class="owner-cell">${ownerMarkup}</span></td>
+      <td data-label="Renewal"><span class="date-cell">${escapeHTML(formatDate(item.renewalDate))}</span></td>
+      <td class="notice-cell" data-label="Notice by"><span class="${noticeDays !== null && noticeDays <= 30 ? "date-urgent" : ""}">${escapeHTML(formatDate(notice))}</span>${deadlineProgress(item)}</td>
+      <td class="value-cell" data-label="Annual value">${escapeHTML(formatMoney(item.annualValue))}</td>
+      <td data-label="Risk">${riskPill(item)}</td>
+      <td class="secondary-cell stage-cell" data-label="Lifecycle"><span class="stage-pill ${stageClass(stage)}">${escapeHTML(stage)}</span></td>
+      <td class="secondary-cell action-cell" data-label="Actions"><button class="row-more" type="button" data-open-contract="${escapeHTML(item.id)}" aria-label="View ${escapeHTML(item.vendor)} contract">···</button></td>
     </tr>`;
   }).join("");
   $("#empty-results").classList.toggle("hidden", results.length > 0);
@@ -291,6 +301,23 @@ function scoreBucket(score) {
 
 function positionBucket(position) {
   return Math.min(100, Math.max(0, Math.round(position / 5) * 5));
+}
+
+function deadlineProgress(contract) {
+  const days = getDaysToNotice(contract);
+  if (days === null) return "";
+  const progress = positionBucket(Math.max(0, Math.min(90, days)) / 90 * 100);
+  const urgency = days <= 30 ? "urgent" : days <= 60 ? "soon" : "safe";
+  const remaining = days < 0 ? `${Math.abs(days)} days past deadline` : `${days} days remaining`;
+  return `<span class="deadline-progress" data-urgency="${urgency}" role="progressbar" aria-label="Time remaining until notice deadline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}" aria-valuetext="${remaining}"><span class="deadline-progress-fill width-${progress}"></span></span>`;
+}
+
+function syncRiskFilterChips(value = $("#risk-filter").value) {
+  const group = $("#risk-filter-chips");
+  group.dataset.active = value;
+  $$(".filter-chip", group).forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.riskFilter === value));
+  });
 }
 
 function renderKanban(results) {
@@ -337,10 +364,10 @@ function renderDetail(id) {
     <h3 class="section-title">Risk factors</h3><ul class="factor-list">${risk.factors.map((factor) => `<li><span aria-hidden="true">•</span>${escapeHTML(factor)}</li>`).join("")}</ul>
     <h3 class="section-title">Key details</h3>
     <div class="detail-grid">
-      <div><span>Contract owner</span><strong>${escapeHTML(contract.owner || "Unassigned")}</strong><label class="inline-edit">Change owner<input data-field="owner" data-permission="edit" aria-label="Update contract owner" value="${escapeHTML(contract.owner || "")}" maxlength="100" placeholder="Assign an owner"></label></div>
-      <div><span>Annual value</span><strong>${escapeHTML(formatMoney(contract.annualValue))}</strong><label class="inline-edit">Update value<input data-field="annualValue" data-permission="edit" aria-label="Update annual value" type="number" min="0" step="100" value="${escapeHTML(contract.annualValue)}"></label></div>
-      <div><span>Renewal date</span><strong>${escapeHTML(formatDate(contract.renewalDate))}</strong><label class="inline-edit">Update renewal<input data-field="renewalDate" data-permission="edit" aria-label="Update renewal date" type="date" value="${escapeHTML(contract.renewalDate)}"></label></div>
-      <div><span>Notice period</span><strong>${escapeHTML(contract.noticeDays)} days</strong><label class="inline-edit">Update notice days<input data-field="noticeDays" data-permission="edit" aria-label="Update notice period in days" type="number" min="0" max="1095" value="${escapeHTML(contract.noticeDays)}"></label></div>
+      <div><span>Contract owner</span><strong>${escapeHTML(contract.owner || "Unassigned")}</strong><label class="inline-edit floating-field"><span class="field-label">Change owner</span><input data-field="owner" data-permission="edit" aria-label="Update contract owner" value="${escapeHTML(contract.owner || "")}" maxlength="100" placeholder="Assign an owner"></label></div>
+      <div><span>Annual value</span><strong>${escapeHTML(formatMoney(contract.annualValue))}</strong><label class="inline-edit floating-field"><span class="field-label">Update value</span><input data-field="annualValue" data-permission="edit" aria-label="Update annual value" type="number" min="0" step="100" value="${escapeHTML(contract.annualValue)}"></label></div>
+      <div><span>Renewal date</span><strong>${escapeHTML(formatDate(contract.renewalDate))}</strong><label class="inline-edit floating-field"><span class="field-label">Update renewal</span><input data-field="renewalDate" data-permission="edit" aria-label="Update renewal date" type="date" value="${escapeHTML(contract.renewalDate)}"></label></div>
+      <div><span>Notice period</span><strong>${escapeHTML(contract.noticeDays)} days</strong><label class="inline-edit floating-field"><span class="field-label">Update notice days</span><input data-field="noticeDays" data-permission="edit" aria-label="Update notice period in days" type="number" min="0" max="1095" value="${escapeHTML(contract.noticeDays)}"></label></div>
       <div><span>Notice deadline</span><strong>${escapeHTML(formatDate(getNoticeDate(contract)))}</strong></div>
       <div><span>Days to renewal</span><strong>${days < 0 ? "Past due" : `${days} days`}</strong></div>
       <div><span>Lifecycle stage</span><strong><select class="detail-stage-select" data-stage-select="${escapeHTML(contract.id)}" data-permission="lifecycle" aria-label="Change lifecycle stage">${LIFECYCLE_STAGES.map((option) => `<option${option === stage ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select></strong></div>
@@ -357,26 +384,81 @@ function renderDetail(id) {
     <h3 class="section-title">Activity history</h3>
     <ol class="history-list">${(contract.history || []).slice().reverse().map((entry) => `<li><span class="history-marker" aria-hidden="true"></span><div><strong>${escapeHTML(entry.action)}</strong><span>${escapeHTML(entry.detail)}</span><small>${escapeHTML(entry.actor)} · ${escapeHTML(formatDate(entry.date))}</small></div></li>`).join("")}</ol>
   `;
+  syncFloatingLabels($("#detail-content"));
   applyRolePermissions(contract);
+}
+
+function cancelExitAnimation(element) {
+  const handler = exitAnimationHandlers.get(element);
+  if (handler) element.removeEventListener("animationend", handler);
+  exitAnimationHandlers.delete(element);
+  element.classList.remove("is-closing");
+}
+
+function closeWithAnimation(element, animationName, onClosed) {
+  cancelExitAnimation(element);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.classList.add("hidden");
+    onClosed();
+    return;
+  }
+  element.classList.add("is-closing");
+  const handler = (event) => {
+    if (event.target !== element || event.animationName !== animationName) return;
+    const shouldClose = element.classList.contains("is-closing");
+    cancelExitAnimation(element);
+    if (!shouldClose) return;
+    element.classList.add("hidden");
+    onClosed();
+  };
+  exitAnimationHandlers.set(element, handler);
+  element.addEventListener("animationend", handler);
+}
+
+function shakeValidation(element) {
+  if (!element) return;
+  element.classList.remove("validation-shake");
+  void element.offsetWidth;
+  element.classList.add("validation-shake");
+  element.addEventListener("animationend", (event) => {
+    if (event.animationName === "validation-shake") element.classList.remove("validation-shake");
+  }, { once: true });
+}
+
+function markValidationFields(inputs) {
+  inputs.forEach((input) => {
+    input.setAttribute("aria-invalid", "true");
+    shakeValidation(input.closest(".floating-field") || input);
+  });
 }
 
 function openDrawer(id) {
   activeContractId = id;
+  cancelExitAnimation($("#detail-drawer"));
   $("#drawer-backdrop").classList.remove("hidden");
+  $("#drawer-backdrop").classList.remove("is-closing");
   $("#detail-drawer").classList.remove("hidden");
   renderDetail(id);
   $("#drawer-close").focus();
 }
 
 function closeDrawer() {
+  if ($("#detail-drawer").classList.contains("hidden")) return;
   activeContractId = null;
-  $("#drawer-backdrop").classList.add("hidden");
-  $("#detail-drawer").classList.add("hidden");
+  $("#drawer-backdrop").classList.add("is-closing");
+  closeWithAnimation($("#detail-drawer"), "drawer-leave", () => {
+    $("#drawer-backdrop").classList.add("hidden");
+    $("#drawer-backdrop").classList.remove("is-closing");
+  });
 }
 
-function showToast(message) {
+function showToast(message, variant = "info") {
   const toast = $("#toast");
-  toast.textContent = message;
+  $("#toast-message").textContent = message;
+  toast.dataset.variant = variant;
+  toast.setAttribute("aria-live", variant === "error" ? "assertive" : "polite");
+  toast.classList.remove("visible");
+  void toast.offsetWidth;
   toast.classList.add("visible");
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => toast.classList.remove("visible"), 2800);
@@ -435,17 +517,21 @@ function showInstallGuide(trigger) {
   }
 
   $("#install-guide-native").classList.toggle("hidden", !deferredInstallPrompt);
+  cancelExitAnimation($("#install-guide"));
+  $("#install-guide-backdrop").classList.remove("hidden", "is-closing");
   $("#install-guide").classList.remove("hidden");
-  $("#install-guide-backdrop").classList.remove("hidden");
   $("#install-guide-title").focus();
 }
 
 function closeInstallGuide() {
   if ($("#install-guide").classList.contains("hidden")) return;
-  $("#install-guide").classList.add("hidden");
-  $("#install-guide-backdrop").classList.add("hidden");
-  const focusTarget = lastInstallTrigger?.closest("#install-guide") ? $("#install-app") : lastInstallTrigger;
-  if (focusTarget?.isConnected && focusTarget.offsetParent !== null) focusTarget.focus();
+  $("#install-guide-backdrop").classList.add("is-closing");
+  closeWithAnimation($("#install-guide"), "modal-leave", () => {
+    $("#install-guide-backdrop").classList.add("hidden");
+    $("#install-guide-backdrop").classList.remove("is-closing");
+    const focusTarget = lastInstallTrigger?.closest("#install-guide") ? $("#install-app") : lastInstallTrigger;
+    if (focusTarget?.isConnected && focusTarget.offsetParent !== null) focusTarget.focus();
+  });
 }
 
 async function triggerInstall(trigger) {
@@ -469,20 +555,27 @@ function addHistory(contract, action, detail) {
 
 function openModal() {
   if (!hasPermission("create")) return showToast("Only the Administrator demo role can add contracts.");
+  cancelExitAnimation($("#contract-modal"));
+  $("#modal-backdrop").classList.remove("hidden", "is-closing");
   $("#contract-modal").classList.remove("hidden");
-  $("#modal-backdrop").classList.remove("hidden");
   $("#modal-title").focus();
   clearTimeout(analysisTimeout);
   $("#contract-file").value = "";
   $("#file-name").textContent = "No file selected";
   $("#analysis-status").classList.add("hidden");
   $("#contract-form").reset();
+  syncFloatingLabels($("#contract-form"));
 }
 
-function closeModal() {
+function closeModal(onClosed = () => {}) {
+  if ($("#contract-modal").classList.contains("hidden")) return;
   clearTimeout(analysisTimeout);
-  $("#contract-modal").classList.add("hidden");
-  $("#modal-backdrop").classList.add("hidden");
+  $("#modal-backdrop").classList.add("is-closing");
+  closeWithAnimation($("#contract-modal"), "modal-leave", () => {
+    $("#modal-backdrop").classList.add("hidden");
+    $("#modal-backdrop").classList.remove("is-closing");
+    onClosed();
+  });
 }
 
 function handleFileSelect(file) {
@@ -499,7 +592,7 @@ function handleFileSelect(file) {
   $("#file-name").textContent = `${file.name} · filename only`;
   const status = $("#analysis-status");
   status.classList.remove("hidden", "analysis-complete");
-  status.innerHTML = `<span class="analysis-spinner" aria-hidden="true"></span><span><strong>Analyzing contract…</strong><small>Demo simulation · no file contents are read or uploaded</small></span>`;
+  status.innerHTML = `<span class="analysis-spinner" aria-hidden="true"></span><span><strong>Analyzing contract…</strong><small>Demo simulation · no file contents are read or uploaded</small><span class="analysis-skeleton" aria-hidden="true"><span class="skeleton-line"></span><span class="skeleton-line short"></span></span></span>`;
   clearTimeout(analysisTimeout);
   analysisTimeout = setTimeout(() => {
     status.classList.add("analysis-complete");
@@ -517,13 +610,24 @@ function saveNewContract(event) {
   const renewalDate = String(form.get("renewalDate"));
   const noticeDays = Number(form.get("noticeDays"));
   const annualValue = Number(form.get("value"));
+  const vendorInput = $('input[name="vendor"]');
+  const nameInput = $('input[name="name"]');
+  const valueInput = $('input[name="value"]');
+  const renewalInput = $('input[name="renewalDate"]');
+  const noticeInput = $('input[name="noticeDays"]');
 
   if (contracts.some((item) => item.vendor.toLowerCase() === vendor.toLowerCase() && item.name.toLowerCase() === name.toLowerCase())) {
-    showToast("A contract with this vendor and name already exists.");
+    markValidationFields([vendorInput, nameInput]);
+    showToast("A contract with this vendor and name already exists.", "error");
     return;
   }
   if (!isValidISODate(renewalDate) || !Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095 || !Number.isFinite(annualValue) || annualValue < 0) {
-    showToast("Check the renewal date, notice period, and annual value.");
+    const invalidInputs = [];
+    if (!isValidISODate(renewalDate)) invalidInputs.push(renewalInput);
+    if (!Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095) invalidInputs.push(noticeInput);
+    if (!Number.isFinite(annualValue) || annualValue < 0) invalidInputs.push(valueInput);
+    markValidationFields(invalidInputs);
+    showToast("Check the renewal date, notice period, and annual value.", "error");
     return;
   }
 
@@ -538,10 +642,9 @@ function saveNewContract(event) {
   };
   contracts.unshift(contract);
   saveContracts();
-  closeModal();
   render();
-  showToast("Contract added. Review the metadata before relying on it.");
-  openDrawer(id);
+  showToast("Contract added. Review the metadata before relying on it.", "success");
+  closeModal(() => openDrawer(id));
 }
 
 function saveDetail(id) {
@@ -553,7 +656,12 @@ function saveDetail(id) {
   const renewalDate = $('[data-field="renewalDate"]').value;
   const noticeDays = Number($('[data-field="noticeDays"]').value);
   if (!isValidISODate(renewalDate) || !Number.isFinite(annualValue) || annualValue < 0 || !Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095) {
-    showToast("Check the renewal date, notice period, and annual value.");
+    const invalidInputs = [];
+    if (!isValidISODate(renewalDate)) invalidInputs.push($('[data-field="renewalDate"]'));
+    if (!Number.isFinite(annualValue) || annualValue < 0) invalidInputs.push($('[data-field="annualValue"]'));
+    if (!Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095) invalidInputs.push($('[data-field="noticeDays"]'));
+    markValidationFields(invalidInputs);
+    showToast("Check the renewal date, notice period, and annual value.", "error");
     return;
   }
   const changed = contract.owner !== owner || Number(contract.annualValue) !== annualValue || contract.renewalDate !== renewalDate || contract.noticeDays !== noticeDays;
@@ -566,7 +674,7 @@ function saveDetail(id) {
   addHistory(contract, "Contract metadata updated", "Owner, value, renewal, or notice terms changed; human review required.");
   saveContracts();
   render();
-  showToast("Contract metadata saved.");
+  showToast("Contract metadata saved.", "success");
 }
 
 function resolveAlert(id) {
@@ -581,7 +689,7 @@ function resolveAlert(id) {
   addHistory(contract, "Renewal reminder resolved", `${alert.type} marked complete.`);
   saveContracts();
   render();
-  showToast("Renewal reminder resolved and recorded.");
+  showToast("Renewal reminder resolved and recorded.", "success");
 }
 
 function markReviewed(id) {
@@ -592,7 +700,7 @@ function markReviewed(id) {
   addHistory(contract, "Contract metadata verified", "Reviewer confirmed the displayed metadata and evidence.");
   saveContracts();
   render();
-  showToast("Review confirmation recorded.");
+  showToast("Review confirmation recorded.", "success");
 }
 
 function navigate() {
@@ -649,6 +757,13 @@ document.addEventListener("click", (event) => {
   }
   if (!event.target.closest(".profile-menu-wrap")) setProfileMenuOpen(false);
   if (event.target.closest("#reset-demo")) setProfileMenuOpen(false);
+
+  const riskChip = event.target.closest("[data-risk-filter]");
+  if (riskChip) {
+    $("#risk-filter").value = riskChip.dataset.riskFilter;
+    $("#risk-filter").dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
 
   const openButton = event.target.closest("[data-open-contract]");
   if (openButton) openDrawer(openButton.dataset.openContract);
@@ -718,6 +833,16 @@ $("#install-app").addEventListener("click", (event) => triggerInstall(event.curr
 $("#install-guide-native").addEventListener("click", (event) => triggerInstall(event.currentTarget));
 $("#install-guide-close").addEventListener("click", closeInstallGuide);
 $("#contract-search").addEventListener("input", renderRegister);
+const updateFloatingField = (event) => {
+  const field = event.target.closest(".floating-field");
+  if (field) field.classList.toggle("has-value", Boolean(event.target.value));
+  event.target.removeAttribute("aria-invalid");
+};
+$("#contract-form").addEventListener("input", updateFloatingField);
+$("#detail-content").addEventListener("input", updateFloatingField);
+$("#contract-form").addEventListener("invalid", (event) => {
+  shakeValidation(event.target.closest(".floating-field"));
+}, true);
 $("#global-search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   $("#contract-search").value = $("#global-search").value.trim();
@@ -726,7 +851,10 @@ $("#global-search-form").addEventListener("submit", (event) => {
   renderRegister();
   $("#contract-search").focus();
 });
-$("#risk-filter").addEventListener("change", renderRegister);
+$("#risk-filter").addEventListener("change", (event) => {
+  syncRiskFilterChips(event.currentTarget.value);
+  renderRegister();
+});
 $("#category-filter").addEventListener("change", renderRegister);
 $("#contract-form").addEventListener("submit", saveNewContract);
 $("#contract-file").addEventListener("change", (event) => handleFileSelect(event.target.files[0]));
@@ -771,6 +899,7 @@ $("#kanban-board").addEventListener("drop", (event) => {
 $("#clear-search").addEventListener("click", () => {
   $("#contract-search").value = "";
   $("#risk-filter").value = "all";
+  syncRiskFilterChips("all");
   $("#category-filter").value = "all";
   renderRegister();
 });
@@ -780,7 +909,7 @@ $("#reset-demo").addEventListener("click", () => {
   contracts = makeSeedContracts(todayISO);
   selectedContracts.clear();
   render();
-  showToast("Demo data restored.");
+  showToast("Demo data restored.", "success");
 });
 $("#role-select").addEventListener("change", (event) => {
   applyRolePermissions(activeContractId && contracts.find((item) => item.id === activeContractId));
