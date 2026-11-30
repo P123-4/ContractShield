@@ -63,7 +63,10 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
 
   const moduleResponse = await fetch(`http://127.0.0.1:${port}/src/app.js`);
   assert.equal(moduleResponse.status, 200);
-  assert.match(await moduleResponse.text(), /renderDashboard/);
+  const appScript = await moduleResponse.text();
+  assert.match(appScript, /renderDashboard/);
+  assert.match(appScript, /beforeinstallprompt/);
+  assert.doesNotMatch(appScript, /\bstyle\s*=/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing-file`);
   assert.equal(missingResponse.status, 404);

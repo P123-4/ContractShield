@@ -113,13 +113,16 @@ function renderDashboard() {
   }, new Map());
   const vendors = [...grouped].sort((a, b) => b[1] - a[1]);
   const maxValue = Math.max(...vendors.map(([, value]) => value), 1);
-  $("#vendor-list").innerHTML = vendors.length ? vendors.slice(0, 5).map(([vendor, value]) => `
+  $("#vendor-list").innerHTML = vendors.length ? vendors.slice(0, 5).map(([vendor, value]) => {
+    const barWidth = Math.round(value / maxValue * 10) * 10;
+    return `
     <div class="vendor-row">
       <span class="vendor-logo ${vendorColor(vendor)}">${escapeHTML(initials(vendor))}</span>
       <span class="vendor-name">${escapeHTML(vendor)}</span>
-      <span class="vendor-meter" aria-label="${Math.round(value / maxValue * 100)} percent of top vendor exposure"><span style="width:${Math.round(value / maxValue * 100)}%"></span></span>
+      <span class="vendor-meter" aria-label="${Math.round(value / maxValue * 100)} percent of top vendor exposure"><span class="width-${barWidth}"></span></span>
       <strong class="vendor-value">${escapeHTML(formatMoney(value))}</strong>
-    </div>`).join("") : `<div class="inline-empty">No active vendor records yet.</div>`;
+    </div>`;
+  }).join("") : `<div class="inline-empty">No active vendor records yet.</div>`;
 }
 
 function vendorColor(vendor) {
