@@ -3,7 +3,9 @@ name: Publish installable demo
 on:
   push:
     branches:
+      - main
       - p123-4-contractshield-demo
+      - ui-experiments
   workflow_dispatch:
 
 permissions:
@@ -24,14 +26,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: stable
+      - uses: actions/checkout@v4
+        with:
+          ref: ui-experiments
+          path: experiment
       - uses: actions/configure-pages@v5
-      - name: Assemble static app
+      - name: Assemble stable app and experiment preview
         run: |
-          mkdir -p _site/src _site/icons _site/docs
-          cp index.html manifest.webmanifest service-worker.js _site/
-          cp src/app.js src/contract-data.js src/styles.css _site/src/
-          cp icons/icon.svg icons/icon-192.png icons/icon-512.png icons/maskable-512.png _site/icons/
-          cp docs/requirements.md _site/docs/
+          for source in stable experiment; do
+            destination=_site
+            if [ "$source" = "experiment" ]; then destination=_site/preview; fi
+            mkdir -p "$destination/src" "$destination/icons" "$destination/docs"
+            cp "$source"/index.html "$source"/manifest.webmanifest "$source"/service-worker.js "$destination"/
+            cp "$source"/src/app.js "$source"/src/contract-data.js "$source"/src/styles.css "$destination"/src/
+            cp "$source"/icons/icon.svg "$source"/icons/icon-192.png "$source"/icons/icon-512.png "$source"/icons/maskable-512.png "$destination"/icons/
+            cp "$source"/docs/requirements.md "$destination"/docs/
+          done
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

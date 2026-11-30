@@ -1,5 +1,14 @@
 import { addDaysISO, canPerformAction, daysBetweenISO, getLifecycleStage, getNoticeDate, getRisk, isValidISODate, LIFECYCLE_STAGES, makeSeedContracts, STORAGE_KEY } from "./contract-data.js";
 
+document.documentElement.classList.add("js");
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!prefersReducedMotion) document.documentElement.classList.add("page-entering");
+const revealFailSafe = () => {
+  document.documentElement.classList.remove("js", "page-entering");
+};
+window.addEventListener("error", revealFailSafe, { once: true });
+window.addEventListener("unhandledrejection", revealFailSafe, { once: true });
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const dateNow = new Date();
@@ -18,6 +27,7 @@ let sortBy = "renewalDate";
 let sortDirection = "asc";
 const selectedContracts = new Set();
 let analysisTimeout;
+const exitAnimationHandlers = new WeakMap();
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -57,6 +67,27 @@ function formatMoney(value) {
   return moneyFormatter.format(Number(value) || 0);
 }
 
+function countUp(element, value, formatter = String) {
+  const target = Number(value) || 0;
+  const alreadyAnimated = element.dataset.counted === "true";
+  element.dataset.counted = "true";
+  element.dataset.countTarget = String(target);
+  if (alreadyAnimated || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.textContent = formatter(target);
+    return;
+  }
+  const startedAt = performance.now();
+  const duration = 720;
+  const update = (now) => {
+    if (element.dataset.countTarget !== String(target)) return;
+    const progress = Math.min((now - startedAt) / duration, 1);
+    const eased = 1 - (1 - progress) ** 3;
+    element.textContent = formatter(Math.round(target * eased));
+    if (progress < 1) requestAnimationFrame(update);
+  };
+  requestAnimationFrame(update);
+}
+
 function getDaysToRenewal(contract) {
   return daysBetweenISO(todayISO, contract.renewalDate);
 }
@@ -76,12 +107,19 @@ function hasPermission(action, contract) {
 
 function riskPill(contract) {
   const risk = getRisk(contract, todayISO);
-  return `<span class="risk-pill ${risk.level}"><span aria-hidden="true">●</span> ${risk.level} <span class="risk-score">${risk.score}</span></span>`;
+  return `<span class="risk-pill ${risk.level}" aria-label="${escapeHTML(risk.level)} risk, score ${risk.score} out of 100"><span class="risk-dot" aria-hidden="true"></span>${escapeHTML(risk.level)}<span class="risk-score">${risk.score}</span></span>`;
 }
 
 function initials(name) {
   const parts = (name || "Unassigned").trim().split(/\s+/);
   return parts.slice(0, 2).map((part) => part[0] || "").join("").toUpperCase();
+}
+
+function syncFloatingLabels(root) {
+  $$(".floating-field", root).forEach((label) => {
+    const input = $("input", label);
+    label.classList.toggle("has-value", Boolean(input.value));
+  });
 }
 
 function render() {
@@ -91,7 +129,6 @@ function render() {
   $("#contract-nav-count").textContent = contracts.length;
   if (activeContractId) renderDetail(activeContractId);
   applyRolePermissions();
-  observeScrollElements();
 }
 
 function renderDashboard() {
@@ -101,28 +138,15 @@ function renderDashboard() {
     return days !== null && days >= 0 && days <= 90;
   }).sort((a, b) => getDaysToRenewal(a) - getDaysToRenewal(b));
   const highRisk = active.filter((item) => getRisk(item, todayISO).level === "high").sort((a, b) => getRisk(b, todayISO).score - getRisk(a, todayISO).score);
-  const pendingNotice = active.filter((item) => {
-    const noticeDays = getDaysToNotice(item);
-    return noticeDays !== null && noticeDays <= 90 && (getDaysToRenewal(item) ?? -1) >= 0;
-  });
+  countUp($("#stat-renewals"), approaching.length);
+  countUp($("#stat-high-risk"), highRisk.length);
+  countUp($("#stat-arr"), active.reduce((sum, item) => sum + Number(item.annualValue || 0), 0), formatMoney);
+  countUp($("#stat-unowned"), active.filter((item) => !item.owner?.trim()).length);
 
-  $("#today-label").textContent = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(dateNow).toUpperCase();
-  $("#stat-arr").textContent = formatMoney(active.reduce((sum, item) => sum + Number(item.annualValue || 0), 0));
-  $("#stat-contracts-foot").textContent = `${active.length} active agreements · fictional portfolio`;
-  [30, 60, 90].forEach((days) => {
-    $(`#stat-expiring-${days}`).textContent = active.filter((item) => {
-      const remaining = getDaysToRenewal(item);
-      return remaining !== null && remaining >= 0 && remaining <= days;
-    }).length;
-  });
-  $("#stat-risk").textContent = formatMoney(highRisk.reduce((sum, item) => sum + Number(item.annualValue || 0), 0));
-  $("#stat-risk-foot").textContent = `${highRisk.length} high-risk contracts · rule-based`;
-  $("#stat-notice").textContent = pendingNotice.length;
-
-  $("#renewals-list").innerHTML = approaching.length ? approaching.slice(0, 4).map((item) => {
+  $("#renewals-list").innerHTML = approaching.length ? approaching.slice(0, 4).map((item, index) => {
     const days = getDaysToRenewal(item);
     const deadline = getNoticeDate(item);
-    return `<button class="renewal-row" type="button" data-open-contract="${escapeHTML(item.id)}">
+    return `<button class="renewal-row" type="button" data-open-contract="${escapeHTML(item.id)}" data-reveal="fade-up" data-reveal-delay="${index * 55}">
       <span class="vendor-logo ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span>
       <span class="renewal-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span>
       <span class="renewal-date"><strong>${escapeHTML(formatDate(item.renewalDate))}</strong><span>Notice by ${escapeHTML(formatDate(deadline))}</span></span>
@@ -143,8 +167,8 @@ function renderDashboard() {
   });
   urgent.sort((a, b) => a.priority - b.priority);
   $("#risk-total").textContent = `${urgent.length} actions`;
-  $("#urgent-list").innerHTML = urgent.length ? urgent.slice(0, 5).map(({ item, kind, detail }) => `
-    <button class="risk-row urgent-card" type="button" data-open-contract="${escapeHTML(item.id)}">
+  $("#urgent-list").innerHTML = urgent.length ? urgent.slice(0, 5).map(({ item, kind, detail }, index) => `
+    <button class="risk-row urgent-card" type="button" data-open-contract="${escapeHTML(item.id)}" data-reveal="fade-up" data-reveal-delay="${index * 55}">
       <span class="risk-alert-icon" aria-hidden="true">${kind === "Owner needed" ? "↗" : kind === "Clause flagged" ? "§" : "!"}</span>
       <span class="risk-copy"><strong>${escapeHTML(item.vendor)} <span class="urgent-kind">${escapeHTML(kind)}</span></strong><span>${escapeHTML(detail)}</span></span>
       <span class="risk-score-large">${getRisk(item, todayISO).score}<small>/100</small></span>
@@ -160,12 +184,20 @@ function renderDashboard() {
     return map;
   }, new Map());
   const vendors = [...grouped].sort((a, b) => b[1].value - a[1].value);
-  $("#vendor-list").innerHTML = vendors.length ? vendors.map(([vendor, data]) => `
-    <button class="vendor-card glass" type="button" data-vendor-filter="${escapeHTML(vendor)}">
+  const totalExposure = vendors.reduce((sum, [, data]) => sum + data.value, 0);
+  $("#vendor-list").innerHTML = vendors.length ? vendors.map(([vendor, data], index) => {
+    const exposure = totalExposure ? Math.round((data.value / totalExposure) * 100) : 0;
+    return `
+    <button class="vendor-card glass" type="button" data-vendor-filter="${escapeHTML(vendor)}" data-reveal="scale-in" data-reveal-delay="${index * 55}">
       <span class="vendor-logo ${vendorColor(vendor)}">${escapeHTML(initials(vendor))}</span>
       <span class="vendor-card-name"><strong>${escapeHTML(vendor)}</strong><small>Fictional vendor</small></span>
       <span class="vendor-card-metrics"><span><small>Annual spend</small><strong>${escapeHTML(formatMoney(data.value))}</strong></span><span><small>Active contracts</small><strong>${data.contracts}</strong></span><span><small>Avg. risk</small><strong>${Math.round(data.risk / data.contracts)}<small>/100</small></strong></span></span>
-    </button>`).join("") : `<div class="inline-empty">No active vendor records yet.</div>`;
+      <span class="vendor-exposure"><span class="vendor-exposure-label"><span>Portfolio exposure</span><strong>${exposure}%</strong></span><span class="vendor-meter" role="progressbar" aria-label="${escapeHTML(vendor)} share of active portfolio value" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${exposure}" aria-valuetext="${exposure}% of active portfolio"><span class="vendor-meter-fill" data-exposure-scale="${(exposure / 100).toFixed(2)}"></span></span></span>
+    </button>`;
+  }).join("") : `<div class="inline-empty">No active vendor records yet.</div>`;
+  $$(".vendor-meter-fill", $("#vendor-list")).forEach((fill) => {
+    fill.style.setProperty("--exposure-scale", fill.dataset.exposureScale);
+  });
 }
 
 function renderTimeline(active) {
@@ -175,11 +207,11 @@ function renderTimeline(active) {
     const renewalDays = getDaysToRenewal(item);
     return noticeDays !== null && renewalDays !== null && renewalDays >= 0 && renewalDays <= 180;
   }).sort((a, b) => getDaysToRenewal(a) - getDaysToRenewal(b));
-  timeline.innerHTML = visible.length ? visible.map((item) => {
+  timeline.innerHTML = visible.length ? visible.map((item, index) => {
     const noticeDays = getDaysToNotice(item);
     const renewalDays = getDaysToRenewal(item);
     const urgency = noticeDays <= 30 ? "urgent" : noticeDays <= 60 ? "soon" : "safe";
-    return `<button class="timeline-row" type="button" data-open-contract="${escapeHTML(item.id)}" aria-label="${escapeHTML(item.vendor)}: notice ${escapeHTML(formatDate(getNoticeDate(item)))}, renew ${escapeHTML(formatDate(item.renewalDate))}">
+    return `<button class="timeline-row" type="button" data-open-contract="${escapeHTML(item.id)}" data-reveal="fade-up" data-reveal-delay="${index * 60}" aria-label="${escapeHTML(item.vendor)}: notice ${escapeHTML(formatDate(getNoticeDate(item)))}, renew ${escapeHTML(formatDate(item.renewalDate))}">
       <span class="timeline-vendor"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span><strong>${escapeHTML(item.vendor)}</strong><small>${escapeHTML(item.name)}</small></span></span>
       <span class="timeline-track" data-urgency="${urgency}"><span class="timeline-window pos-${positionBucket(Math.max(0, noticeDays) / 180 * 100)} width-${Math.max(5, positionBucket((renewalDays - Math.max(0, noticeDays)) / 180 * 100))}"></span><span class="timeline-notice pos-${positionBucket(Math.max(0, noticeDays) / 180 * 100)}" title="Notice deadline"></span><span class="timeline-renewal pos-${positionBucket(renewalDays / 180 * 100)}" title="Renewal date"></span></span>
       <span class="timeline-date">${renewalDays}d</span>
@@ -223,6 +255,7 @@ function changeLifecycleStage(id, stage) {
 }
 
 function renderRegister() {
+  syncRiskFilterChips();
   const query = ($("#contract-search")?.value || "").trim().toLowerCase();
   const riskFilter = $("#risk-filter")?.value || "all";
   const categoryFilter = $("#category-filter")?.value || "all";
@@ -246,22 +279,23 @@ function renderRegister() {
   });
 
   $("#results-count").textContent = `${results.length} ${results.length === 1 ? "contract" : "contracts"}`;
-  $("#contracts-table").innerHTML = results.map((item) => {
+  $("#contracts-table").innerHTML = results.map((item, index) => {
     const notice = getNoticeDate(item);
+    const noticeDays = getDaysToNotice(item);
     const stage = getLifecycleStage(item, todayISO);
     const ownerMarkup = item.owner
-      ? `<span class="owner-avatar">${escapeHTML(initials(item.owner))}</span>${escapeHTML(item.owner)}`
+      ? `<span class="owner-avatar" title="${escapeHTML(item.owner)}" aria-label="Owner: ${escapeHTML(item.owner)}">${escapeHTML(initials(item.owner))}</span>`
       : `<span class="owner-missing">Unassigned</span>`;
-    return `<tr>
-      <td><input class="row-select" type="checkbox" data-select-contract="${escapeHTML(item.id)}" aria-label="Select ${escapeHTML(item.vendor)} contract"${selectedContracts.has(item.id) ? " checked" : ""}></td>
-      <td><button class="contract-name-button" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span class="contract-cell-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span></button></td>
-      <td><span class="owner-cell">${ownerMarkup}</span></td>
-      <td>${escapeHTML(formatDate(item.renewalDate))}</td>
-      <td><span class="${daysBetweenISO(todayISO, notice) <= 30 ? "date-urgent" : ""}">${escapeHTML(formatDate(notice))}</span></td>
-      <td class="value-cell">${escapeHTML(formatMoney(item.annualValue))}</td>
-      <td>${riskPill(item)}</td>
-      <td><span class="stage-pill ${stageClass(stage)}">${escapeHTML(stage)}</span></td>
-      <td><button class="row-more" type="button" data-open-contract="${escapeHTML(item.id)}" aria-label="View ${escapeHTML(item.vendor)} contract">···</button></td>
+    return `<tr class="contract-row" data-reveal="slide-right" data-reveal-delay="${Math.min(index * 70, 420)}">
+      <td data-label="Select"><input class="row-select" type="checkbox" data-select-contract="${escapeHTML(item.id)}" aria-label="Select ${escapeHTML(item.vendor)} contract"${selectedContracts.has(item.id) ? " checked" : ""}></td>
+      <td class="contract-cell" data-label="Vendor / contract"><button class="contract-name-button" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span class="contract-cell-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span></button></td>
+      <td data-label="Owner"><span class="owner-cell">${ownerMarkup}</span></td>
+      <td data-label="Renewal"><span class="date-cell">${escapeHTML(formatDate(item.renewalDate))}</span></td>
+      <td class="notice-cell" data-label="Notice by"><span class="${noticeDays !== null && noticeDays <= 30 ? "date-urgent" : ""}">${escapeHTML(formatDate(notice))}</span>${deadlineProgress(item)}</td>
+      <td class="value-cell" data-label="Annual value">${escapeHTML(formatMoney(item.annualValue))}</td>
+      <td data-label="Risk">${riskPill(item)}</td>
+      <td class="secondary-cell stage-cell" data-label="Lifecycle"><span class="stage-pill ${stageClass(stage)}">${escapeHTML(stage)}</span></td>
+      <td class="secondary-cell action-cell" data-label="Actions"><button class="row-more" type="button" data-open-contract="${escapeHTML(item.id)}" aria-label="View ${escapeHTML(item.vendor)} contract">···</button></td>
     </tr>`;
   }).join("");
   $("#empty-results").classList.toggle("hidden", results.length > 0);
@@ -271,6 +305,7 @@ function renderRegister() {
   renderKanban(results);
   renderBulkActions();
   applyRolePermissions();
+  observeScrollElements();
 }
 
 function stageClass(stage) {
@@ -285,6 +320,23 @@ function positionBucket(position) {
   return Math.min(100, Math.max(0, Math.round(position / 5) * 5));
 }
 
+function deadlineProgress(contract) {
+  const days = getDaysToNotice(contract);
+  if (days === null) return "";
+  const progress = positionBucket(Math.max(0, Math.min(90, days)) / 90 * 100);
+  const urgency = days <= 30 ? "urgent" : days <= 60 ? "soon" : "safe";
+  const remaining = days < 0 ? `${Math.abs(days)} days past deadline` : `${days} days remaining`;
+  return `<span class="deadline-progress" data-urgency="${urgency}" role="progressbar" aria-label="Time remaining until notice deadline" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}" aria-valuetext="${remaining}"><span class="deadline-progress-fill width-${progress}"></span></span>`;
+}
+
+function syncRiskFilterChips(value = $("#risk-filter").value) {
+  const group = $("#risk-filter-chips");
+  group.dataset.active = value;
+  $$(".filter-chip", group).forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.riskFilter === value));
+  });
+}
+
 function renderKanban(results) {
   $("#kanban-board").innerHTML = LIFECYCLE_STAGES.map((stage) => {
     const cards = results.filter((item) => getLifecycleStage(item, todayISO) === stage);
@@ -292,7 +344,7 @@ function renderKanban(results) {
       <header><span class="stage-pill ${stageClass(stage)}">${escapeHTML(stage)}</span><span>${cards.length}</span></header>
       <div class="kanban-cards">${cards.map((item) => {
         const risk = getRisk(item, todayISO);
-        return `<article class="kanban-card glass" draggable="true" data-drag-contract="${escapeHTML(item.id)}">
+        return `<article class="kanban-card glass" draggable="true" data-drag-contract="${escapeHTML(item.id)}" data-reveal="scale-in">
           <button class="kanban-open" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="kanban-card-top"><strong>${escapeHTML(item.vendor)}</strong>${riskPill(item)}</span><span class="kanban-contract-name">${escapeHTML(item.name)}</span><span class="kanban-card-meta">${escapeHTML(formatDate(item.renewalDate))} · ${escapeHTML(item.owner || "Unassigned")}</span><span class="kanban-risk"><span class="risk-gauge-mini ${risk.level} score-${scoreBucket(risk.score)}"></span> Risk ${risk.score}/100</span></button>
           <label class="sr-only" for="stage-${escapeHTML(item.id)}">Move ${escapeHTML(item.vendor)} to lifecycle stage</label><select class="stage-select" id="stage-${escapeHTML(item.id)}" data-stage-select="${escapeHTML(item.id)}" data-permission="lifecycle" aria-label="Move ${escapeHTML(item.vendor)} to lifecycle stage">${LIFECYCLE_STAGES.map((option) => `<option${option === stage ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select>
         </article>`;
@@ -329,10 +381,10 @@ function renderDetail(id) {
     <h3 class="section-title">Risk factors</h3><ul class="factor-list">${risk.factors.map((factor) => `<li><span aria-hidden="true">•</span>${escapeHTML(factor)}</li>`).join("")}</ul>
     <h3 class="section-title">Key details</h3>
     <div class="detail-grid">
-      <div><span>Contract owner</span><strong>${escapeHTML(contract.owner || "Unassigned")}</strong><label class="inline-edit">Change owner<input data-field="owner" data-permission="edit" aria-label="Update contract owner" value="${escapeHTML(contract.owner || "")}" maxlength="100" placeholder="Assign an owner"></label></div>
-      <div><span>Annual value</span><strong>${escapeHTML(formatMoney(contract.annualValue))}</strong><label class="inline-edit">Update value<input data-field="annualValue" data-permission="edit" aria-label="Update annual value" type="number" min="0" step="100" value="${escapeHTML(contract.annualValue)}"></label></div>
-      <div><span>Renewal date</span><strong>${escapeHTML(formatDate(contract.renewalDate))}</strong><label class="inline-edit">Update renewal<input data-field="renewalDate" data-permission="edit" aria-label="Update renewal date" type="date" value="${escapeHTML(contract.renewalDate)}"></label></div>
-      <div><span>Notice period</span><strong>${escapeHTML(contract.noticeDays)} days</strong><label class="inline-edit">Update notice days<input data-field="noticeDays" data-permission="edit" aria-label="Update notice period in days" type="number" min="0" max="1095" value="${escapeHTML(contract.noticeDays)}"></label></div>
+      <div><span>Contract owner</span><strong>${escapeHTML(contract.owner || "Unassigned")}</strong><label class="inline-edit floating-field"><span class="field-label">Change owner</span><input data-field="owner" data-permission="edit" aria-label="Update contract owner" value="${escapeHTML(contract.owner || "")}" maxlength="100" placeholder="Assign an owner"></label></div>
+      <div><span>Annual value</span><strong>${escapeHTML(formatMoney(contract.annualValue))}</strong><label class="inline-edit floating-field"><span class="field-label">Update value</span><input data-field="annualValue" data-permission="edit" aria-label="Update annual value" type="number" min="0" step="100" value="${escapeHTML(contract.annualValue)}"></label></div>
+      <div><span>Renewal date</span><strong>${escapeHTML(formatDate(contract.renewalDate))}</strong><label class="inline-edit floating-field"><span class="field-label">Update renewal</span><input data-field="renewalDate" data-permission="edit" aria-label="Update renewal date" type="date" value="${escapeHTML(contract.renewalDate)}"></label></div>
+      <div><span>Notice period</span><strong>${escapeHTML(contract.noticeDays)} days</strong><label class="inline-edit floating-field"><span class="field-label">Update notice days</span><input data-field="noticeDays" data-permission="edit" aria-label="Update notice period in days" type="number" min="0" max="1095" value="${escapeHTML(contract.noticeDays)}"></label></div>
       <div><span>Notice deadline</span><strong>${escapeHTML(formatDate(getNoticeDate(contract)))}</strong></div>
       <div><span>Days to renewal</span><strong>${days < 0 ? "Past due" : `${days} days`}</strong></div>
       <div><span>Lifecycle stage</span><strong><select class="detail-stage-select" data-stage-select="${escapeHTML(contract.id)}" data-permission="lifecycle" aria-label="Change lifecycle stage">${LIFECYCLE_STAGES.map((option) => `<option${option === stage ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select></strong></div>
@@ -349,33 +401,89 @@ function renderDetail(id) {
     <h3 class="section-title">Activity history</h3>
     <ol class="history-list">${(contract.history || []).slice().reverse().map((entry) => `<li><span class="history-marker" aria-hidden="true"></span><div><strong>${escapeHTML(entry.action)}</strong><span>${escapeHTML(entry.detail)}</span><small>${escapeHTML(entry.actor)} · ${escapeHTML(formatDate(entry.date))}</small></div></li>`).join("")}</ol>
   `;
+  syncFloatingLabels($("#detail-content"));
   applyRolePermissions(contract);
+}
+
+function cancelExitAnimation(element) {
+  const handler = exitAnimationHandlers.get(element);
+  if (handler) element.removeEventListener("animationend", handler);
+  exitAnimationHandlers.delete(element);
+  element.classList.remove("is-closing");
+}
+
+function closeWithAnimation(element, animationName, onClosed) {
+  cancelExitAnimation(element);
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.classList.add("hidden");
+    onClosed();
+    return;
+  }
+  element.classList.add("is-closing");
+  const handler = (event) => {
+    if (event.target !== element || event.animationName !== animationName) return;
+    const shouldClose = element.classList.contains("is-closing");
+    cancelExitAnimation(element);
+    if (!shouldClose) return;
+    element.classList.add("hidden");
+    onClosed();
+  };
+  exitAnimationHandlers.set(element, handler);
+  element.addEventListener("animationend", handler);
+}
+
+function shakeValidation(element) {
+  if (!element) return;
+  element.classList.remove("validation-shake");
+  void element.offsetWidth;
+  element.classList.add("validation-shake");
+  element.addEventListener("animationend", (event) => {
+    if (event.animationName === "validation-shake") element.classList.remove("validation-shake");
+  }, { once: true });
+}
+
+function markValidationFields(inputs) {
+  inputs.forEach((input) => {
+    input.setAttribute("aria-invalid", "true");
+    shakeValidation(input.closest(".floating-field") || input);
+  });
 }
 
 function openDrawer(id) {
   activeContractId = id;
+  cancelExitAnimation($("#detail-drawer"));
   $("#drawer-backdrop").classList.remove("hidden");
+  $("#drawer-backdrop").classList.remove("is-closing");
   $("#detail-drawer").classList.remove("hidden");
   renderDetail(id);
   $("#drawer-close").focus();
 }
 
 function closeDrawer() {
+  if ($("#detail-drawer").classList.contains("hidden")) return;
   activeContractId = null;
-  $("#drawer-backdrop").classList.add("hidden");
-  $("#detail-drawer").classList.add("hidden");
+  $("#drawer-backdrop").classList.add("is-closing");
+  closeWithAnimation($("#detail-drawer"), "drawer-leave", () => {
+    $("#drawer-backdrop").classList.add("hidden");
+    $("#drawer-backdrop").classList.remove("is-closing");
+  });
 }
 
-function showToast(message) {
+function showToast(message, variant = "info") {
   const toast = $("#toast");
-  toast.textContent = message;
+  $("#toast-message").textContent = message;
+  toast.dataset.variant = variant;
+  toast.setAttribute("aria-live", variant === "error" ? "assertive" : "polite");
+  toast.classList.remove("visible");
+  void toast.offsetWidth;
   toast.classList.add("visible");
   clearTimeout(toastTimeout);
   toastTimeout = setTimeout(() => toast.classList.remove("visible"), 2800);
 }
 
 function observeScrollElements() {
-  const elements = $$(".reveal-on-scroll:not(.is-visible)");
+  prepareRevealTargets();
+  const elements = $$("[data-reveal]:not(.is-visible), .reveal-on-scroll:not(.is-visible)");
   if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     elements.forEach((element) => element.classList.add("is-visible"));
     return;
@@ -387,9 +495,25 @@ function observeScrollElements() {
         entry.target.classList.add("is-visible");
         observer.unobserve(entry.target);
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -24px 0px" });
+    }, { threshold: 0.15 });
+  } else {
+    revealObserver.disconnect();
   }
   elements.forEach((element) => revealObserver.observe(element));
+}
+
+function prepareRevealTargets() {
+  $$("[data-reveal-stagger]").forEach((container) => {
+    const step = Math.max(60, Math.min(90, Number(container.dataset.revealStaggerStep) || 75));
+    [...container.children].forEach((child, index) => {
+      if (!child.hasAttribute("data-reveal")) child.dataset.reveal = "fade-up";
+      if (!child.hasAttribute("data-reveal-delay")) child.dataset.revealDelay = String(index * step);
+    });
+  });
+  $$("[data-reveal-delay]").forEach((element) => {
+    const delay = Number.parseFloat(element.dataset.revealDelay);
+    if (Number.isFinite(delay) && delay >= 0) element.style.setProperty("--reveal-delay", `${delay}ms`);
+  });
 }
 
 function showInstallGuide(trigger) {
@@ -427,17 +551,21 @@ function showInstallGuide(trigger) {
   }
 
   $("#install-guide-native").classList.toggle("hidden", !deferredInstallPrompt);
+  cancelExitAnimation($("#install-guide"));
+  $("#install-guide-backdrop").classList.remove("hidden", "is-closing");
   $("#install-guide").classList.remove("hidden");
-  $("#install-guide-backdrop").classList.remove("hidden");
   $("#install-guide-title").focus();
 }
 
 function closeInstallGuide() {
   if ($("#install-guide").classList.contains("hidden")) return;
-  $("#install-guide").classList.add("hidden");
-  $("#install-guide-backdrop").classList.add("hidden");
-  const focusTarget = lastInstallTrigger?.closest("#install-guide") ? $("#install-app") : lastInstallTrigger;
-  if (focusTarget?.isConnected && focusTarget.offsetParent !== null) focusTarget.focus();
+  $("#install-guide-backdrop").classList.add("is-closing");
+  closeWithAnimation($("#install-guide"), "modal-leave", () => {
+    $("#install-guide-backdrop").classList.add("hidden");
+    $("#install-guide-backdrop").classList.remove("is-closing");
+    const focusTarget = lastInstallTrigger?.closest("#install-guide") ? $("#install-app") : lastInstallTrigger;
+    if (focusTarget?.isConnected && focusTarget.offsetParent !== null) focusTarget.focus();
+  });
 }
 
 async function triggerInstall(trigger) {
@@ -461,20 +589,27 @@ function addHistory(contract, action, detail) {
 
 function openModal() {
   if (!hasPermission("create")) return showToast("Only the Administrator demo role can add contracts.");
+  cancelExitAnimation($("#contract-modal"));
+  $("#modal-backdrop").classList.remove("hidden", "is-closing");
   $("#contract-modal").classList.remove("hidden");
-  $("#modal-backdrop").classList.remove("hidden");
   $("#modal-title").focus();
   clearTimeout(analysisTimeout);
   $("#contract-file").value = "";
   $("#file-name").textContent = "No file selected";
   $("#analysis-status").classList.add("hidden");
   $("#contract-form").reset();
+  syncFloatingLabels($("#contract-form"));
 }
 
-function closeModal() {
+function closeModal(onClosed = () => {}) {
+  if ($("#contract-modal").classList.contains("hidden")) return;
   clearTimeout(analysisTimeout);
-  $("#contract-modal").classList.add("hidden");
-  $("#modal-backdrop").classList.add("hidden");
+  $("#modal-backdrop").classList.add("is-closing");
+  closeWithAnimation($("#contract-modal"), "modal-leave", () => {
+    $("#modal-backdrop").classList.add("hidden");
+    $("#modal-backdrop").classList.remove("is-closing");
+    onClosed();
+  });
 }
 
 function handleFileSelect(file) {
@@ -491,7 +626,7 @@ function handleFileSelect(file) {
   $("#file-name").textContent = `${file.name} · filename only`;
   const status = $("#analysis-status");
   status.classList.remove("hidden", "analysis-complete");
-  status.innerHTML = `<span class="analysis-spinner" aria-hidden="true"></span><span><strong>Analyzing contract…</strong><small>Demo simulation · no file contents are read or uploaded</small></span>`;
+  status.innerHTML = `<span class="analysis-spinner" aria-hidden="true"></span><span><strong>Analyzing contract…</strong><small>Demo simulation · no file contents are read or uploaded</small><span class="analysis-skeleton" aria-hidden="true"><span class="skeleton-line"></span><span class="skeleton-line short"></span></span></span>`;
   clearTimeout(analysisTimeout);
   analysisTimeout = setTimeout(() => {
     status.classList.add("analysis-complete");
@@ -509,13 +644,24 @@ function saveNewContract(event) {
   const renewalDate = String(form.get("renewalDate"));
   const noticeDays = Number(form.get("noticeDays"));
   const annualValue = Number(form.get("value"));
+  const vendorInput = $('input[name="vendor"]');
+  const nameInput = $('input[name="name"]');
+  const valueInput = $('input[name="value"]');
+  const renewalInput = $('input[name="renewalDate"]');
+  const noticeInput = $('input[name="noticeDays"]');
 
   if (contracts.some((item) => item.vendor.toLowerCase() === vendor.toLowerCase() && item.name.toLowerCase() === name.toLowerCase())) {
-    showToast("A contract with this vendor and name already exists.");
+    markValidationFields([vendorInput, nameInput]);
+    showToast("A contract with this vendor and name already exists.", "error");
     return;
   }
   if (!isValidISODate(renewalDate) || !Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095 || !Number.isFinite(annualValue) || annualValue < 0) {
-    showToast("Check the renewal date, notice period, and annual value.");
+    const invalidInputs = [];
+    if (!isValidISODate(renewalDate)) invalidInputs.push(renewalInput);
+    if (!Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095) invalidInputs.push(noticeInput);
+    if (!Number.isFinite(annualValue) || annualValue < 0) invalidInputs.push(valueInput);
+    markValidationFields(invalidInputs);
+    showToast("Check the renewal date, notice period, and annual value.", "error");
     return;
   }
 
@@ -530,10 +676,9 @@ function saveNewContract(event) {
   };
   contracts.unshift(contract);
   saveContracts();
-  closeModal();
   render();
-  showToast("Contract added. Review the metadata before relying on it.");
-  openDrawer(id);
+  showToast("Contract added. Review the metadata before relying on it.", "success");
+  closeModal(() => openDrawer(id));
 }
 
 function saveDetail(id) {
@@ -545,7 +690,12 @@ function saveDetail(id) {
   const renewalDate = $('[data-field="renewalDate"]').value;
   const noticeDays = Number($('[data-field="noticeDays"]').value);
   if (!isValidISODate(renewalDate) || !Number.isFinite(annualValue) || annualValue < 0 || !Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095) {
-    showToast("Check the renewal date, notice period, and annual value.");
+    const invalidInputs = [];
+    if (!isValidISODate(renewalDate)) invalidInputs.push($('[data-field="renewalDate"]'));
+    if (!Number.isFinite(annualValue) || annualValue < 0) invalidInputs.push($('[data-field="annualValue"]'));
+    if (!Number.isInteger(noticeDays) || noticeDays < 0 || noticeDays > 1095) invalidInputs.push($('[data-field="noticeDays"]'));
+    markValidationFields(invalidInputs);
+    showToast("Check the renewal date, notice period, and annual value.", "error");
     return;
   }
   const changed = contract.owner !== owner || Number(contract.annualValue) !== annualValue || contract.renewalDate !== renewalDate || contract.noticeDays !== noticeDays;
@@ -558,7 +708,7 @@ function saveDetail(id) {
   addHistory(contract, "Contract metadata updated", "Owner, value, renewal, or notice terms changed; human review required.");
   saveContracts();
   render();
-  showToast("Contract metadata saved.");
+  showToast("Contract metadata saved.", "success");
 }
 
 function resolveAlert(id) {
@@ -573,7 +723,7 @@ function resolveAlert(id) {
   addHistory(contract, "Renewal reminder resolved", `${alert.type} marked complete.`);
   saveContracts();
   render();
-  showToast("Renewal reminder resolved and recorded.");
+  showToast("Renewal reminder resolved and recorded.", "success");
 }
 
 function markReviewed(id) {
@@ -584,7 +734,7 @@ function markReviewed(id) {
   addHistory(contract, "Contract metadata verified", "Reviewer confirmed the displayed metadata and evidence.");
   saveContracts();
   render();
-  showToast("Review confirmation recorded.");
+  showToast("Review confirmation recorded.", "success");
 }
 
 function navigate() {
@@ -592,7 +742,8 @@ function navigate() {
   const isContracts = route === "contracts";
   $("#overview-page").classList.toggle("hidden", isContracts);
   $("#contracts-page").classList.toggle("hidden", !isContracts);
-  $("#breadcrumb-current").textContent = isContracts ? "Contracts" : route === "vendors" ? "Vendors" : "Overview";
+  const breadcrumb = $("#breadcrumb-current");
+  if (breadcrumb) breadcrumb.textContent = isContracts ? "Contracts" : route === "vendors" ? "Vendors" : "Overview";
   $$(".nav-link").forEach((link) => {
     const active = link.getAttribute("href") === `#${route}` || (route === "vendors" && link.getAttribute("href") === "#vendors");
     link.classList.toggle("active", active);
@@ -605,6 +756,7 @@ function navigate() {
   } else {
     window.scrollTo(0, 0);
   }
+  observeScrollElements();
 }
 
 function initializeTheme() {
@@ -623,7 +775,31 @@ function initializeTheme() {
   document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f3f6fc" : "#080f1c";
 }
 
+function setProfileMenuOpen(open, returnFocus = false) {
+  const trigger = $("#profile-trigger");
+  const menu = $("#profile-menu");
+  trigger.setAttribute("aria-expanded", String(open));
+  menu.setAttribute("aria-hidden", String(!open));
+  menu.classList.toggle("is-open", open);
+  if (returnFocus) trigger.focus();
+}
+
 document.addEventListener("click", (event) => {
+  const profileTrigger = event.target.closest("#profile-trigger");
+  if (profileTrigger) {
+    setProfileMenuOpen(profileTrigger.getAttribute("aria-expanded") !== "true");
+    return;
+  }
+  if (!event.target.closest(".profile-menu-wrap")) setProfileMenuOpen(false);
+  if (event.target.closest("#reset-demo")) setProfileMenuOpen(false);
+
+  const riskChip = event.target.closest("[data-risk-filter]");
+  if (riskChip) {
+    $("#risk-filter").value = riskChip.dataset.riskFilter;
+    $("#risk-filter").dispatchEvent(new Event("change", { bubbles: true }));
+    return;
+  }
+
   const openButton = event.target.closest("[data-open-contract]");
   if (openButton) openDrawer(openButton.dataset.openContract);
   if (event.target.closest(".add-contract-trigger") || event.target.closest("#add-contract-open")) openModal();
@@ -689,11 +865,31 @@ document.addEventListener("click", (event) => {
 });
 
 $("#install-app").addEventListener("click", (event) => triggerInstall(event.currentTarget));
-$("#install-promo-button").addEventListener("click", (event) => triggerInstall(event.currentTarget));
 $("#install-guide-native").addEventListener("click", (event) => triggerInstall(event.currentTarget));
 $("#install-guide-close").addEventListener("click", closeInstallGuide);
 $("#contract-search").addEventListener("input", renderRegister);
-$("#risk-filter").addEventListener("change", renderRegister);
+const updateFloatingField = (event) => {
+  const field = event.target.closest(".floating-field");
+  if (field) field.classList.toggle("has-value", Boolean(event.target.value));
+  event.target.removeAttribute("aria-invalid");
+};
+$("#contract-form").addEventListener("input", updateFloatingField);
+$("#detail-content").addEventListener("input", updateFloatingField);
+$("#contract-form").addEventListener("invalid", (event) => {
+  shakeValidation(event.target.closest(".floating-field"));
+}, true);
+$("#global-search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  $("#contract-search").value = $("#global-search").value.trim();
+  location.hash = "contracts";
+  navigate();
+  renderRegister();
+  $("#contract-search").focus();
+});
+$("#risk-filter").addEventListener("change", (event) => {
+  syncRiskFilterChips(event.currentTarget.value);
+  renderRegister();
+});
 $("#category-filter").addEventListener("change", renderRegister);
 $("#contract-form").addEventListener("submit", saveNewContract);
 $("#contract-file").addEventListener("change", (event) => handleFileSelect(event.target.files[0]));
@@ -738,6 +934,7 @@ $("#kanban-board").addEventListener("drop", (event) => {
 $("#clear-search").addEventListener("click", () => {
   $("#contract-search").value = "";
   $("#risk-filter").value = "all";
+  syncRiskFilterChips("all");
   $("#category-filter").value = "all";
   renderRegister();
 });
@@ -747,10 +944,11 @@ $("#reset-demo").addEventListener("click", () => {
   contracts = makeSeedContracts(todayISO);
   selectedContracts.clear();
   render();
-  showToast("Demo data restored.");
+  showToast("Demo data restored.", "success");
 });
 $("#role-select").addEventListener("change", (event) => {
   applyRolePermissions(activeContractId && contracts.find((item) => item.id === activeContractId));
+  setProfileMenuOpen(false);
   showToast(`${event.target.value} role preview updated. This is not authentication.`);
 });
 $("#theme-toggle").addEventListener("click", () => {
@@ -796,14 +994,11 @@ window.addEventListener("beforeinstallprompt", (event) => {
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   $("#install-app").classList.add("hidden");
-  $("#install-promo-button").classList.add("hidden");
-  $("#install-callout").classList.add("hidden");
   closeInstallGuide();
   showToast("ContractShield was installed.");
 });
 if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) {
   $("#install-app").classList.add("hidden");
-  $("#install-callout").classList.add("hidden");
 }
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -814,6 +1009,94 @@ if ("serviceWorker" in navigator) {
   });
 }
 window.addEventListener("hashchange", navigate);
+const topbar = $(".topbar");
+let scrollEffectsFrame = 0;
+const updateScrollEffects = () => {
+  if (scrollEffectsFrame) return;
+  scrollEffectsFrame = requestAnimationFrame(() => {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const scrollRange = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = scrollRange > 0 ? Math.min(1, Math.max(0, scrollTop / scrollRange)) : 0;
+    $("#scroll-progress-fill").style.transform = `scaleX(${progress})`;
+    document.body.style.setProperty("--scroll-drift-y", `${(-Math.min(scrollTop, 480) * 0.035).toFixed(2)}px`);
+    document.body.style.setProperty("--scroll-drift-reverse", `${(Math.min(scrollTop, 480) * 0.025).toFixed(2)}px`);
+    topbar.classList.toggle("is-scrolled", scrollTop > 10);
+    const backToTop = $("#back-to-top");
+    const visible = scrollTop > 600;
+    backToTop.classList.toggle("is-visible", visible);
+    backToTop.disabled = !visible;
+    backToTop.setAttribute("aria-hidden", String(!visible));
+    scrollEffectsFrame = 0;
+  });
+};
+window.addEventListener("scroll", updateScrollEffects, { passive: true });
+window.addEventListener("resize", updateScrollEffects, { passive: true });
+$("#back-to-top").addEventListener("click", () => {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) window.scrollTo(0, 0);
+  else window.scrollTo({ top: 0, behavior: "smooth" });
+});
+updateScrollEffects();
+if (!prefersReducedMotion) window.setTimeout(() => document.documentElement.classList.remove("page-entering"), 850);
+
+let spotlightFrame = null;
+let magneticFrame = null;
+const magneticCTA = $(".hero-actions .button-primary");
+const supportsMagneticMotion = window.matchMedia("(hover: hover) and (pointer: fine)").matches && !prefersReducedMotion;
+if (supportsMagneticMotion) {
+  magneticCTA.addEventListener("pointermove", (event) => {
+    if (magneticFrame) return;
+    const bounds = magneticCTA.getBoundingClientRect();
+    const x = Math.max(-5, Math.min(5, ((event.clientX - bounds.left) / bounds.width - 0.5) * 10));
+    const y = Math.max(-5, Math.min(5, ((event.clientY - bounds.top) / bounds.height - 0.5) * 10));
+    magneticFrame = requestAnimationFrame(() => {
+      magneticCTA.style.setProperty("--magnetic-x", `${x.toFixed(2)}px`);
+      magneticCTA.style.setProperty("--magnetic-y", `${y.toFixed(2)}px`);
+      magneticFrame = null;
+    });
+  }, { passive: true });
+  magneticCTA.addEventListener("pointerleave", () => {
+    magneticCTA.style.setProperty("--magnetic-x", "0px");
+    magneticCTA.style.setProperty("--magnetic-y", "0px");
+  });
+}
+document.addEventListener("pointermove", (event) => {
+  const card = event.target.closest(".stat-card");
+  if (!card || spotlightFrame) return;
+  const bounds = card.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return;
+  const x = `${((event.clientX - bounds.left) / bounds.width) * 100}%`;
+  const y = `${((event.clientY - bounds.top) / bounds.height) * 100}%`;
+  const tiltX = supportsMagneticMotion ? ((event.clientY - bounds.top) / bounds.height - 0.5) * -8 : 0;
+  const tiltY = supportsMagneticMotion ? ((event.clientX - bounds.left) / bounds.width - 0.5) * 8 : 0;
+  spotlightFrame = requestAnimationFrame(() => {
+    card.style.setProperty("--mx", x);
+    card.style.setProperty("--my", y);
+    card.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
+    card.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
+    spotlightFrame = null;
+  });
+}, { passive: true });
+if (supportsMagneticMotion) {
+  $$(".stat-card").forEach((card) => card.addEventListener("pointerleave", () => {
+    card.style.setProperty("--tilt-x", "0deg");
+    card.style.setProperty("--tilt-y", "0deg");
+  }));
+}
+document.addEventListener("pointerdown", (event) => {
+  const button = event.target.closest(".button");
+  if (!button || button.disabled || event.button !== 0 || prefersReducedMotion) return;
+  const bounds = button.getBoundingClientRect();
+  const size = Math.ceil(Math.hypot(bounds.width, bounds.height) * 1.6);
+  button.querySelectorAll(".button-ripple").forEach((ripple) => ripple.remove());
+  const ripple = document.createElement("span");
+  ripple.className = "button-ripple";
+  ripple.style.setProperty("--ripple-size", `${size}px`);
+  ripple.style.setProperty("--ripple-x", `${event.clientX - bounds.left - size / 2}px`);
+  ripple.style.setProperty("--ripple-y", `${event.clientY - bounds.top - size / 2}px`);
+  ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
+  button.append(ripple);
+}, { passive: true });
+
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeModal();
@@ -821,6 +1104,9 @@ window.addEventListener("keydown", (event) => {
     closeInstallGuide();
   }
   const activeDialog = [$("#contract-modal"), $("#install-guide")].find((dialog) => !dialog.classList.contains("hidden"));
+  if (event.key === "Escape" && $("#profile-trigger").getAttribute("aria-expanded") === "true") {
+    setProfileMenuOpen(false, true);
+  }
   if (event.key === "Tab" && activeDialog) {
     const focusable = $$("button:not(:disabled), input:not(:disabled), select:not(:disabled)", activeDialog).filter((element) => element.offsetParent !== null);
     const first = focusable[0];
@@ -835,7 +1121,6 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-document.body.classList.add("js-ready");
 initializeTheme();
 render();
 navigate();

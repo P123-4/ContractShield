@@ -2,9 +2,9 @@
 
 A clean, installable demo for tracking contract renewals, notice deadlines, owners, and review risk.
 
-> **Try it now:** [Open the live ContractShield app →](https://p123-4.github.io/ContractShield/)
+> **UI experiment:** [Preview the latest design →](https://p123-4.github.io/ContractShield/preview/)
 >
-> No account, download, or setup required.
+> **Stable app:** [Open the live ContractShield demo →](https://p123-4.github.io/ContractShield/) — no account, download, or setup required.
 
 ## Install it on your device
 
