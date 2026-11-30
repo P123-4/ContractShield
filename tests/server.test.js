@@ -45,13 +45,16 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(response.headers.get("content-security-policy"), /default-src 'self'/);
   const page = await response.text();
   assert.match(page, /Synthetic demo/);
-  assert.match(page, /install-callout/);
+  assert.match(page, /id="install-app"/);
   assert.match(page, /install-guide/);
   assert.match(page, /renewal-timeline/);
   assert.match(page, /data-view="kanban"/);
   assert.match(page, /category-filter/);
   assert.match(page, /theme-toggle/);
   assert.match(page, /data-open-upload/);
+  assert.match(page, /id="global-search-form"/);
+  assert.match(page, /id="profile-trigger"/);
+  assert.equal([...page.matchAll(/class="stat-card glass accent-/g)].length, 4);
 
   const manifestResponse = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`);
   assert.equal(manifestResponse.status, 200);
@@ -77,6 +80,9 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(appScript, /showInstallGuide/);
   assert.match(appScript, /function renderTimeline/);
   assert.match(appScript, /function applyRolePermissions/);
+  assert.match(appScript, /function countUp/);
+  assert.match(appScript, /pointermove/);
+  assert.match(appScript, /updateTopbarState/);
   assert.match(appScript, /Analyzing contract/);
   assert.match(appScript, /canPerformAction/);
   assert.doesNotMatch(appScript, /\bstyle\s*=/);
@@ -87,6 +93,9 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(styles, /prefers-reduced-motion:\s*reduce/);
   assert.match(styles, /risk-gauge\.score-100/);
   assert.match(styles, /data-theme="light"/);
+  assert.match(styles, /\.topbar\.is-scrolled/);
+  assert.match(styles, /gradient-word-glow/);
+  assert.match(styles, /translateY\(-4px\)/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing-file`);
   assert.equal(missingResponse.status, 404);

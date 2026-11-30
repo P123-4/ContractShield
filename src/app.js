@@ -57,6 +57,27 @@ function formatMoney(value) {
   return moneyFormatter.format(Number(value) || 0);
 }
 
+function countUp(element, value, formatter = String) {
+  const target = Number(value) || 0;
+  const alreadyAnimated = element.dataset.counted === "true";
+  element.dataset.counted = "true";
+  element.dataset.countTarget = String(target);
+  if (alreadyAnimated || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    element.textContent = formatter(target);
+    return;
+  }
+  const startedAt = performance.now();
+  const duration = 720;
+  const update = (now) => {
+    if (element.dataset.countTarget !== String(target)) return;
+    const progress = Math.min((now - startedAt) / duration, 1);
+    const eased = 1 - (1 - progress) ** 3;
+    element.textContent = formatter(Math.round(target * eased));
+    if (progress < 1) requestAnimationFrame(update);
+  };
+  requestAnimationFrame(update);
+}
+
 function getDaysToRenewal(contract) {
   return daysBetweenISO(todayISO, contract.renewalDate);
 }
@@ -101,23 +122,10 @@ function renderDashboard() {
     return days !== null && days >= 0 && days <= 90;
   }).sort((a, b) => getDaysToRenewal(a) - getDaysToRenewal(b));
   const highRisk = active.filter((item) => getRisk(item, todayISO).level === "high").sort((a, b) => getRisk(b, todayISO).score - getRisk(a, todayISO).score);
-  const pendingNotice = active.filter((item) => {
-    const noticeDays = getDaysToNotice(item);
-    return noticeDays !== null && noticeDays <= 90 && (getDaysToRenewal(item) ?? -1) >= 0;
-  });
-
-  $("#today-label").textContent = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }).format(dateNow).toUpperCase();
-  $("#stat-arr").textContent = formatMoney(active.reduce((sum, item) => sum + Number(item.annualValue || 0), 0));
-  $("#stat-contracts-foot").textContent = `${active.length} active agreements · fictional portfolio`;
-  [30, 60, 90].forEach((days) => {
-    $(`#stat-expiring-${days}`).textContent = active.filter((item) => {
-      const remaining = getDaysToRenewal(item);
-      return remaining !== null && remaining >= 0 && remaining <= days;
-    }).length;
-  });
-  $("#stat-risk").textContent = formatMoney(highRisk.reduce((sum, item) => sum + Number(item.annualValue || 0), 0));
-  $("#stat-risk-foot").textContent = `${highRisk.length} high-risk contracts · rule-based`;
-  $("#stat-notice").textContent = pendingNotice.length;
+  countUp($("#stat-renewals"), approaching.length);
+  countUp($("#stat-risk"), highRisk.length);
+  countUp($("#stat-arr"), active.reduce((sum, item) => sum + Number(item.annualValue || 0), 0), formatMoney);
+  countUp($("#stat-unowned"), active.filter((item) => !item.owner?.trim()).length);
 
   $("#renewals-list").innerHTML = approaching.length ? approaching.slice(0, 4).map((item) => {
     const days = getDaysToRenewal(item);
@@ -592,7 +600,8 @@ function navigate() {
   const isContracts = route === "contracts";
   $("#overview-page").classList.toggle("hidden", isContracts);
   $("#contracts-page").classList.toggle("hidden", !isContracts);
-  $("#breadcrumb-current").textContent = isContracts ? "Contracts" : route === "vendors" ? "Vendors" : "Overview";
+  const breadcrumb = $("#breadcrumb-current");
+  if (breadcrumb) breadcrumb.textContent = isContracts ? "Contracts" : route === "vendors" ? "Vendors" : "Overview";
   $$(".nav-link").forEach((link) => {
     const active = link.getAttribute("href") === `#${route}` || (route === "vendors" && link.getAttribute("href") === "#vendors");
     link.classList.toggle("active", active);
@@ -623,7 +632,24 @@ function initializeTheme() {
   document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#f3f6fc" : "#080f1c";
 }
 
+function setProfileMenuOpen(open, returnFocus = false) {
+  const trigger = $("#profile-trigger");
+  const menu = $("#profile-menu");
+  trigger.setAttribute("aria-expanded", String(open));
+  menu.setAttribute("aria-hidden", String(!open));
+  menu.classList.toggle("is-open", open);
+  if (returnFocus) trigger.focus();
+}
+
 document.addEventListener("click", (event) => {
+  const profileTrigger = event.target.closest("#profile-trigger");
+  if (profileTrigger) {
+    setProfileMenuOpen(profileTrigger.getAttribute("aria-expanded") !== "true");
+    return;
+  }
+  if (!event.target.closest(".profile-menu-wrap")) setProfileMenuOpen(false);
+  if (event.target.closest("#reset-demo")) setProfileMenuOpen(false);
+
   const openButton = event.target.closest("[data-open-contract]");
   if (openButton) openDrawer(openButton.dataset.openContract);
   if (event.target.closest(".add-contract-trigger") || event.target.closest("#add-contract-open")) openModal();
@@ -689,10 +715,17 @@ document.addEventListener("click", (event) => {
 });
 
 $("#install-app").addEventListener("click", (event) => triggerInstall(event.currentTarget));
-$("#install-promo-button").addEventListener("click", (event) => triggerInstall(event.currentTarget));
 $("#install-guide-native").addEventListener("click", (event) => triggerInstall(event.currentTarget));
 $("#install-guide-close").addEventListener("click", closeInstallGuide);
 $("#contract-search").addEventListener("input", renderRegister);
+$("#global-search-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  $("#contract-search").value = $("#global-search").value.trim();
+  location.hash = "contracts";
+  navigate();
+  renderRegister();
+  $("#contract-search").focus();
+});
 $("#risk-filter").addEventListener("change", renderRegister);
 $("#category-filter").addEventListener("change", renderRegister);
 $("#contract-form").addEventListener("submit", saveNewContract);
@@ -751,6 +784,7 @@ $("#reset-demo").addEventListener("click", () => {
 });
 $("#role-select").addEventListener("change", (event) => {
   applyRolePermissions(activeContractId && contracts.find((item) => item.id === activeContractId));
+  setProfileMenuOpen(false);
   showToast(`${event.target.value} role preview updated. This is not authentication.`);
 });
 $("#theme-toggle").addEventListener("click", () => {
@@ -796,14 +830,11 @@ window.addEventListener("beforeinstallprompt", (event) => {
 window.addEventListener("appinstalled", () => {
   deferredInstallPrompt = null;
   $("#install-app").classList.add("hidden");
-  $("#install-promo-button").classList.add("hidden");
-  $("#install-callout").classList.add("hidden");
   closeInstallGuide();
   showToast("ContractShield was installed.");
 });
 if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true) {
   $("#install-app").classList.add("hidden");
-  $("#install-callout").classList.add("hidden");
 }
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -814,6 +845,25 @@ if ("serviceWorker" in navigator) {
   });
 }
 window.addEventListener("hashchange", navigate);
+const topbar = $(".topbar");
+const updateTopbarState = () => topbar.classList.toggle("is-scrolled", window.scrollY > 10);
+window.addEventListener("scroll", updateTopbarState, { passive: true });
+updateTopbarState();
+
+let spotlightFrame = null;
+document.addEventListener("pointermove", (event) => {
+  const card = event.target.closest(".stat-card");
+  if (!card || spotlightFrame) return;
+  const bounds = card.getBoundingClientRect();
+  const x = `${((event.clientX - bounds.left) / bounds.width) * 100}%`;
+  const y = `${((event.clientY - bounds.top) / bounds.height) * 100}%`;
+  spotlightFrame = requestAnimationFrame(() => {
+    card.style.setProperty("--mx", x);
+    card.style.setProperty("--my", y);
+    spotlightFrame = null;
+  });
+}, { passive: true });
+
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeModal();
@@ -821,6 +871,9 @@ window.addEventListener("keydown", (event) => {
     closeInstallGuide();
   }
   const activeDialog = [$("#contract-modal"), $("#install-guide")].find((dialog) => !dialog.classList.contains("hidden"));
+  if (event.key === "Escape" && $("#profile-trigger").getAttribute("aria-expanded") === "true") {
+    setProfileMenuOpen(false, true);
+  }
   if (event.key === "Tab" && activeDialog) {
     const focusable = $$("button:not(:disabled), input:not(:disabled), select:not(:disabled)", activeDialog).filter((element) => element.offsetParent !== null);
     const first = focusable[0];

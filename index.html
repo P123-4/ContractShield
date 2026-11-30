@@ -20,10 +20,6 @@
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Primary navigation">
-        <a class="brand" href="#" aria-label="ContractShield home">
-          <span class="brand-mark" aria-hidden="true">C</span>
-          <span>Contract<span class="brand-light">Shield</span></span>
-        </a>
         <div class="workspace-label">WORKSPACE</div>
         <nav class="nav-list">
           <a class="nav-link active" href="#overview" aria-current="page"><span class="nav-icon" aria-hidden="true">◫</span> Overview</a>
@@ -38,73 +34,77 @@
             <p>Your contract workspace, made clearer.</p>
             <a href="./docs/requirements.md">Explore the guide <span aria-hidden="true">↗</span></a>
           </div>
-          <div class="profile">
-            <div class="avatar" aria-hidden="true">JD</div>
-            <div class="profile-copy"><strong>Jordan Davis</strong><span>Demo workspace</span></div>
-            <button id="reset-demo" class="icon-button" type="button" data-permission="reset" aria-label="Reset demo data" title="Reset demo data">↻</button>
-          </div>
         </div>
       </aside>
 
       <div class="main-column">
         <header class="topbar glass">
-          <div class="breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong id="breadcrumb-current">Overview</strong></div>
+          <a class="brand topbar-brand" href="#overview" aria-label="ContractShield home">
+            <span class="brand-mark" aria-hidden="true">C</span>
+            <span>Contract<span class="brand-light">Shield</span></span>
+          </a>
+          <form id="global-search-form" class="global-search" role="search">
+            <label class="compact-search">
+              <span aria-hidden="true">⌕</span>
+              <span class="sr-only">Search contracts</span>
+              <input id="global-search" type="search" placeholder="Search contracts..." autocomplete="off">
+              <kbd aria-hidden="true">↵</kbd>
+            </label>
+          </form>
           <div class="topbar-actions">
-            <span class="demo-badge"><span aria-hidden="true">●</span> Synthetic demo</span>
-            <button id="install-app" class="install-button" type="button">Install app</button>
+            <button id="install-app" class="install-button" type="button" aria-label="Install app" title="Install app">Install app</button>
             <button id="theme-toggle" class="icon-button theme-toggle" type="button" aria-label="Switch to light theme" title="Switch to light theme">☼</button>
-            <label class="sr-only" for="role-select">Demo role</label>
-            <select id="role-select" class="role-select" aria-label="Demo role">
-              <option>Administrator</option>
-              <option>Contract owner</option>
-              <option>Reviewer</option>
-              <option>Viewer</option>
-            </select>
-            <span id="role-description" class="role-description" aria-live="polite">Administrator preview</span>
+            <div class="profile-menu-wrap">
+              <button id="profile-trigger" class="profile-trigger" type="button" aria-label="Jordan Davis profile and demo settings" aria-expanded="false" aria-controls="profile-menu">
+                <span class="avatar" aria-hidden="true">JD</span>
+                <span class="profile-trigger-copy"><strong>Jordan Davis</strong><small>Demo workspace</small></span>
+                <span class="profile-chevron" aria-hidden="true">⌄</span>
+              </button>
+              <div id="profile-menu" class="profile-menu glass" role="region" aria-label="Profile and demo settings" aria-hidden="true">
+                <span class="demo-badge"><span aria-hidden="true">●</span> Synthetic demo</span>
+                <label for="role-select">Demo role</label>
+                <select id="role-select" class="role-select" aria-label="Demo role">
+                  <option>Administrator</option>
+                  <option>Contract owner</option>
+                  <option>Reviewer</option>
+                  <option>Viewer</option>
+                </select>
+                <span id="role-description" class="role-description" aria-live="polite">Administrator preview</span>
+                <button id="reset-demo" class="profile-reset" type="button" data-permission="reset">Reset demo data</button>
+              </div>
+            </div>
           </div>
         </header>
 
         <main id="main-content" class="content">
           <section id="overview-page" class="page-section">
-            <div class="page-heading">
+            <div class="page-heading hero-heading">
               <div>
-                <p class="eyebrow">TODAY · <span id="today-label"></span></p>
-                <h1>Good morning, Jordan <span aria-hidden="true">✦</span></h1>
-                <p class="subheading">Here’s what needs your attention across the portfolio.</p>
+                <h1 class="hero-title">Stay ahead of every <span class="gradient-word" data-text="renewal">renewal.</span></h1>
+                <p class="subheading">A clear view of upcoming renewals, risk, and ownership.</p>
               </div>
-              <button id="add-contract-open" class="button button-primary" type="button" data-permission="create"><span aria-hidden="true">＋</span> Add contract</button>
+              <div class="hero-actions">
+                <a class="button button-primary" href="#contracts">Review contracts <span aria-hidden="true">→</span></a>
+                <button id="add-contract-open" class="button button-secondary" type="button" data-permission="create"><span aria-hidden="true">＋</span> Add contract</button>
+              </div>
             </div>
 
-            <section id="install-callout" class="install-callout glass reveal-on-scroll" aria-label="Install ContractShield">
-              <img src="./icons/icon.svg" alt="" class="install-callout-icon">
-              <div class="install-callout-copy">
-                <p class="eyebrow">YOUR WORKSPACE, ONE TAP AWAY</p>
-                <h2>Keep important dates close.</h2>
-                <p>Install ContractShield for a quick, app-like launch. Your demo stays on this device and works offline after the first visit.</p>
-              </div>
-              <button id="install-promo-button" class="button button-install" type="button">Install on this device <span aria-hidden="true">→</span></button>
-            </section>
-
             <div class="stats-grid reveal-on-scroll" aria-label="Portfolio summary">
-              <article class="stat-card glass">
-                <div class="stat-top"><span class="stat-icon blue" aria-hidden="true">$</span><span class="stat-trend neutral">Portfolio</span></div>
-                <div id="stat-arr" class="stat-value">—</div><div class="stat-label">Total portfolio ARR</div>
-                <div id="stat-contracts-foot" class="stat-foot"></div>
+              <article class="stat-card glass accent-amber">
+                <div class="stat-top"><span class="stat-icon amber" aria-hidden="true">◷</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 18 12 15 21 17 31 9 40 12 50 5 62 7"></path></svg></div>
+                <div id="stat-renewals" class="stat-value">0</div><div class="stat-label">Renewals due in 90 days</div>
               </article>
-              <article class="stat-card glass">
-                <div class="stat-top"><span class="stat-icon amber" aria-hidden="true">◷</span><span class="stat-trend warning">Expiring</span></div>
-                <div class="expiring-metrics"><span><strong id="stat-expiring-30">—</strong><small>30 days</small></span><span><strong id="stat-expiring-60">—</strong><small>60 days</small></span><span><strong id="stat-expiring-90">—</strong><small>90 days</small></span></div>
-                <div class="stat-label">Contracts expiring</div>
+              <article class="stat-card glass accent-red">
+                <div class="stat-top"><span class="stat-icon red" aria-hidden="true">!</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 7 12 9 21 6 31 13 40 11 50 18 62 15"></path></svg></div>
+                <div id="stat-risk" class="stat-value">0</div><div class="stat-label">High-risk contracts</div>
               </article>
-              <article class="stat-card glass">
-                <div class="stat-top"><span class="stat-icon red" aria-hidden="true">!</span><span class="stat-trend danger">Needs review</span></div>
-                <div id="stat-risk" class="stat-value">—</div><div class="stat-label">Total at risk</div>
-                <div id="stat-risk-foot" class="stat-foot"></div>
+              <article class="stat-card glass accent-violet">
+                <div class="stat-top"><span class="stat-icon blue" aria-hidden="true">$</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 18 12 16 21 14 31 15 40 10 50 8 62 4"></path></svg></div>
+                <div id="stat-arr" class="stat-value">$0</div><div class="stat-label">Total portfolio value</div>
               </article>
-              <article class="stat-card glass">
-                <div class="stat-top"><span class="stat-icon green" aria-hidden="true">⌁</span><span class="stat-trend neutral">Action window</span></div>
-                <div id="stat-notice" class="stat-value">—</div><div class="stat-label">Pending notice windows</div>
-                <div class="stat-foot">Notice deadline in the next 90 days</div>
+              <article class="stat-card glass accent-cyan">
+                <div class="stat-top"><span class="stat-icon green" aria-hidden="true">◎</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 8 12 13 21 10 31 16 40 12 50 18 62 15"></path></svg></div>
+                <div id="stat-unowned" class="stat-value">0</div><div class="stat-label">Unowned contracts</div>
               </article>
             </div>
 
