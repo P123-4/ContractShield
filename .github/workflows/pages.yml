@@ -1,0 +1,40 @@
+name: Publish installable demo
+
+on:
+  push:
+    branches:
+      - p123-4-contractshield-demo
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Assemble static app
+        run: |
+          mkdir -p _site/src _site/icons _site/docs
+          cp index.html manifest.webmanifest service-worker.js _site/
+          cp src/app.js src/contract-data.js src/styles.css _site/src/
+          cp icons/icon.svg icons/icon-192.png icons/icon-512.png icons/maskable-512.png _site/icons/
+          cp docs/requirements.md _site/docs/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Publish GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
