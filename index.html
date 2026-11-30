@@ -13,10 +13,11 @@
     <link rel="manifest" href="./manifest.webmanifest">
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="./icons/icon-192.png">
-    <link rel="stylesheet" href="./src/styles.css?v=8">
-    <script type="module" src="./src/app.js?v=8"></script>
+    <link rel="stylesheet" href="./src/styles.css?v=9">
+    <script type="module" src="./src/app.js?v=9"></script>
   </head>
   <body>
+    <div id="scroll-progress" aria-hidden="true"><span id="scroll-progress-fill"></span></div>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Primary navigation">
@@ -78,7 +79,7 @@
 
         <main id="main-content" class="content">
           <section id="overview-page" class="page-section">
-            <div class="page-heading hero-heading">
+            <div class="page-heading hero-heading" data-reveal="fade-up">
               <div>
                 <h1 class="hero-title">Stay ahead of every <span class="gradient-word" data-text="renewal">renewal.</span></h1>
                 <p class="subheading">A clear view of upcoming renewals, risk, and ownership.</p>
@@ -89,27 +90,27 @@
               </div>
             </div>
 
-            <div class="stats-grid reveal-on-scroll" aria-label="Portfolio summary">
-              <article class="stat-card glass accent-amber">
+            <div class="stats-grid reveal-on-scroll" data-reveal="fade-up" data-reveal-stagger aria-label="Portfolio summary">
+              <article class="stat-card glass accent-amber" data-reveal="scale-in">
                 <div class="stat-top"><span class="stat-icon amber" aria-hidden="true">◷</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 18 12 15 21 17 31 9 40 12 50 5 62 7"></path></svg></div>
                 <div id="stat-renewals" class="stat-value">0</div><div class="stat-label">Renewals due in 90 days</div>
               </article>
-              <article class="stat-card glass accent-red">
+              <article class="stat-card glass accent-red" data-reveal="scale-in">
                 <div class="stat-top"><span class="stat-icon red" aria-hidden="true">!</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 7 12 9 21 6 31 13 40 11 50 18 62 15"></path></svg></div>
                 <div id="stat-high-risk" class="stat-value">0</div><div class="stat-label">High-risk contracts</div>
               </article>
-              <article class="stat-card glass accent-violet">
+              <article class="stat-card glass accent-violet" data-reveal="scale-in">
                 <div class="stat-top"><span class="stat-icon blue" aria-hidden="true">$</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 18 12 16 21 14 31 15 40 10 50 8 62 4"></path></svg></div>
                 <div id="stat-arr" class="stat-value">$0</div><div class="stat-label">Total portfolio value</div>
               </article>
-              <article class="stat-card glass accent-cyan">
+              <article class="stat-card glass accent-cyan" data-reveal="scale-in">
                 <div class="stat-top"><span class="stat-icon green" aria-hidden="true">◎</span><svg class="stat-sparkline" viewBox="0 0 64 24" aria-hidden="true"><path d="M2 8 12 13 21 10 31 16 40 12 50 18 62 15"></path></svg></div>
                 <div id="stat-unowned" class="stat-value">0</div><div class="stat-label">Unowned contracts</div>
               </article>
             </div>
 
-            <section class="panel timeline-panel glass reveal-on-scroll" aria-labelledby="timeline-title">
-              <div class="panel-heading">
+            <section class="panel timeline-panel glass reveal-on-scroll" data-reveal="fade-up" aria-labelledby="timeline-title">
+              <div class="panel-heading" data-reveal="slide-left">
                 <div><h2 id="timeline-title">Renewal &amp; notice timeline</h2><p>Upcoming notice cutoffs and renewal dates · next 180 days</p></div>
                 <div class="timeline-legend"><span class="legend-red">Under 30d</span><span class="legend-amber">30–60d</span><span class="legend-green">Safe</span></div>
               </div>
@@ -117,16 +118,16 @@
               <div id="renewal-timeline" class="renewal-timeline"></div>
             </section>
 
-            <div class="dashboard-grid reveal-on-scroll">
-              <section class="panel renewals-panel glass" aria-labelledby="renewals-title">
-                <div class="panel-heading">
+            <div class="dashboard-grid reveal-on-scroll" data-reveal="fade-up" data-reveal-stagger>
+              <section class="panel renewals-panel glass" data-reveal="slide-left" aria-labelledby="renewals-title">
+                <div class="panel-heading" data-reveal="fade-in">
                   <div><h2 id="renewals-title">Renewal watch</h2><p>Keep notice windows from sneaking up.</p></div>
                   <a class="text-link" href="#contracts">View all <span aria-hidden="true">→</span></a>
                 </div>
                 <div id="renewals-list" class="renewals-list"></div>
               </section>
-              <section class="panel risk-panel glass" aria-labelledby="risk-title">
-                <div class="panel-heading">
+              <section class="panel risk-panel glass" data-reveal="slide-right" aria-labelledby="risk-title">
+                <div class="panel-heading" data-reveal="fade-in">
                   <div><h2 id="risk-title">Urgent attention</h2><p>Deadlines, unassigned owners, and flagged clauses.</p></div>
                   <span id="risk-total" class="panel-count"></span>
                 </div>
@@ -134,8 +135,8 @@
               </section>
             </div>
 
-            <section id="vendors" class="panel vendor-panel glass reveal-on-scroll" aria-labelledby="vendors-title">
-              <div class="panel-heading">
+            <section id="vendors" class="panel vendor-panel glass reveal-on-scroll" data-reveal="fade-up" aria-labelledby="vendors-title">
+              <div class="panel-heading" data-reveal="slide-left">
                 <div><h2 id="vendors-title">Vendor directory</h2><p>Portfolio spend, active agreements, and average vendor risk.</p></div>
                 <a class="text-link" href="#contracts">Browse contracts <span aria-hidden="true">→</span></a>
               </div>
@@ -144,7 +145,7 @@
           </section>
 
           <section id="contracts-page" class="page-section hidden">
-            <div class="page-heading">
+            <div class="page-heading" data-reveal="fade-up">
               <div><p class="eyebrow">PORTFOLIO</p><h1>Contracts</h1><p class="subheading">Search agreements, owners, clauses, and deadlines.</p></div>
               <button class="button button-primary add-contract-trigger" type="button" data-permission="create"><span aria-hidden="true">＋</span> Add contract</button>
             </div>
@@ -243,6 +244,9 @@
       <div class="drawer-header"><div><p class="eyebrow">CONTRACT OVERVIEW</p><h2 id="detail-title"></h2></div><button id="drawer-close" class="icon-button close-button" type="button" aria-label="Close contract details">×</button></div>
       <div id="detail-content" class="drawer-content"></div>
     </aside>
+    <button id="back-to-top" class="back-to-top glass" type="button" aria-label="Back to top" aria-hidden="true" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"></path></svg>
+    </button>
     <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
   </body>
 </html>

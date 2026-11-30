@@ -1,5 +1,10 @@
 import { addDaysISO, canPerformAction, daysBetweenISO, getLifecycleStage, getNoticeDate, getRisk, isValidISODate, LIFECYCLE_STAGES, makeSeedContracts, STORAGE_KEY } from "./contract-data.js";
 
+document.documentElement.classList.add("js");
+const revealFailSafe = () => document.documentElement.classList.remove("js");
+window.addEventListener("error", revealFailSafe, { once: true });
+window.addEventListener("unhandledrejection", revealFailSafe, { once: true });
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const dateNow = new Date();
@@ -120,7 +125,6 @@ function render() {
   $("#contract-nav-count").textContent = contracts.length;
   if (activeContractId) renderDetail(activeContractId);
   applyRolePermissions();
-  observeScrollElements();
 }
 
 function renderDashboard() {
@@ -135,10 +139,10 @@ function renderDashboard() {
   countUp($("#stat-arr"), active.reduce((sum, item) => sum + Number(item.annualValue || 0), 0), formatMoney);
   countUp($("#stat-unowned"), active.filter((item) => !item.owner?.trim()).length);
 
-  $("#renewals-list").innerHTML = approaching.length ? approaching.slice(0, 4).map((item) => {
+  $("#renewals-list").innerHTML = approaching.length ? approaching.slice(0, 4).map((item, index) => {
     const days = getDaysToRenewal(item);
     const deadline = getNoticeDate(item);
-    return `<button class="renewal-row" type="button" data-open-contract="${escapeHTML(item.id)}">
+    return `<button class="renewal-row" type="button" data-open-contract="${escapeHTML(item.id)}" data-reveal="fade-up" data-reveal-delay="${index * 55}">
       <span class="vendor-logo ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span>
       <span class="renewal-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span>
       <span class="renewal-date"><strong>${escapeHTML(formatDate(item.renewalDate))}</strong><span>Notice by ${escapeHTML(formatDate(deadline))}</span></span>
@@ -159,8 +163,8 @@ function renderDashboard() {
   });
   urgent.sort((a, b) => a.priority - b.priority);
   $("#risk-total").textContent = `${urgent.length} actions`;
-  $("#urgent-list").innerHTML = urgent.length ? urgent.slice(0, 5).map(({ item, kind, detail }) => `
-    <button class="risk-row urgent-card" type="button" data-open-contract="${escapeHTML(item.id)}">
+  $("#urgent-list").innerHTML = urgent.length ? urgent.slice(0, 5).map(({ item, kind, detail }, index) => `
+    <button class="risk-row urgent-card" type="button" data-open-contract="${escapeHTML(item.id)}" data-reveal="fade-up" data-reveal-delay="${index * 55}">
       <span class="risk-alert-icon" aria-hidden="true">${kind === "Owner needed" ? "↗" : kind === "Clause flagged" ? "§" : "!"}</span>
       <span class="risk-copy"><strong>${escapeHTML(item.vendor)} <span class="urgent-kind">${escapeHTML(kind)}</span></strong><span>${escapeHTML(detail)}</span></span>
       <span class="risk-score-large">${getRisk(item, todayISO).score}<small>/100</small></span>
@@ -176,12 +180,20 @@ function renderDashboard() {
     return map;
   }, new Map());
   const vendors = [...grouped].sort((a, b) => b[1].value - a[1].value);
-  $("#vendor-list").innerHTML = vendors.length ? vendors.map(([vendor, data]) => `
-    <button class="vendor-card glass" type="button" data-vendor-filter="${escapeHTML(vendor)}">
+  const totalExposure = vendors.reduce((sum, [, data]) => sum + data.value, 0);
+  $("#vendor-list").innerHTML = vendors.length ? vendors.map(([vendor, data], index) => {
+    const exposure = totalExposure ? Math.round((data.value / totalExposure) * 100) : 0;
+    return `
+    <button class="vendor-card glass" type="button" data-vendor-filter="${escapeHTML(vendor)}" data-reveal="scale-in" data-reveal-delay="${index * 55}">
       <span class="vendor-logo ${vendorColor(vendor)}">${escapeHTML(initials(vendor))}</span>
       <span class="vendor-card-name"><strong>${escapeHTML(vendor)}</strong><small>Fictional vendor</small></span>
       <span class="vendor-card-metrics"><span><small>Annual spend</small><strong>${escapeHTML(formatMoney(data.value))}</strong></span><span><small>Active contracts</small><strong>${data.contracts}</strong></span><span><small>Avg. risk</small><strong>${Math.round(data.risk / data.contracts)}<small>/100</small></strong></span></span>
-    </button>`).join("") : `<div class="inline-empty">No active vendor records yet.</div>`;
+      <span class="vendor-exposure"><span class="vendor-exposure-label"><span>Portfolio exposure</span><strong>${exposure}%</strong></span><span class="vendor-meter" role="progressbar" aria-label="${escapeHTML(vendor)} share of active portfolio value" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${exposure}" aria-valuetext="${exposure}% of active portfolio"><span class="vendor-meter-fill" data-exposure-scale="${(exposure / 100).toFixed(2)}"></span></span></span>
+    </button>`;
+  }).join("") : `<div class="inline-empty">No active vendor records yet.</div>`;
+  $$(".vendor-meter-fill", $("#vendor-list")).forEach((fill) => {
+    fill.style.setProperty("--exposure-scale", fill.dataset.exposureScale);
+  });
 }
 
 function renderTimeline(active) {
@@ -191,11 +203,11 @@ function renderTimeline(active) {
     const renewalDays = getDaysToRenewal(item);
     return noticeDays !== null && renewalDays !== null && renewalDays >= 0 && renewalDays <= 180;
   }).sort((a, b) => getDaysToRenewal(a) - getDaysToRenewal(b));
-  timeline.innerHTML = visible.length ? visible.map((item) => {
+  timeline.innerHTML = visible.length ? visible.map((item, index) => {
     const noticeDays = getDaysToNotice(item);
     const renewalDays = getDaysToRenewal(item);
     const urgency = noticeDays <= 30 ? "urgent" : noticeDays <= 60 ? "soon" : "safe";
-    return `<button class="timeline-row" type="button" data-open-contract="${escapeHTML(item.id)}" aria-label="${escapeHTML(item.vendor)}: notice ${escapeHTML(formatDate(getNoticeDate(item)))}, renew ${escapeHTML(formatDate(item.renewalDate))}">
+    return `<button class="timeline-row" type="button" data-open-contract="${escapeHTML(item.id)}" data-reveal="fade-up" data-reveal-delay="${index * 60}" aria-label="${escapeHTML(item.vendor)}: notice ${escapeHTML(formatDate(getNoticeDate(item)))}, renew ${escapeHTML(formatDate(item.renewalDate))}">
       <span class="timeline-vendor"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span><strong>${escapeHTML(item.vendor)}</strong><small>${escapeHTML(item.name)}</small></span></span>
       <span class="timeline-track" data-urgency="${urgency}"><span class="timeline-window pos-${positionBucket(Math.max(0, noticeDays) / 180 * 100)} width-${Math.max(5, positionBucket((renewalDays - Math.max(0, noticeDays)) / 180 * 100))}"></span><span class="timeline-notice pos-${positionBucket(Math.max(0, noticeDays) / 180 * 100)}" title="Notice deadline"></span><span class="timeline-renewal pos-${positionBucket(renewalDays / 180 * 100)}" title="Renewal date"></span></span>
       <span class="timeline-date">${renewalDays}d</span>
@@ -263,14 +275,14 @@ function renderRegister() {
   });
 
   $("#results-count").textContent = `${results.length} ${results.length === 1 ? "contract" : "contracts"}`;
-  $("#contracts-table").innerHTML = results.map((item) => {
+  $("#contracts-table").innerHTML = results.map((item, index) => {
     const notice = getNoticeDate(item);
     const noticeDays = getDaysToNotice(item);
     const stage = getLifecycleStage(item, todayISO);
     const ownerMarkup = item.owner
       ? `<span class="owner-avatar" title="${escapeHTML(item.owner)}" aria-label="Owner: ${escapeHTML(item.owner)}">${escapeHTML(initials(item.owner))}</span>`
       : `<span class="owner-missing">Unassigned</span>`;
-    return `<tr class="contract-row">
+    return `<tr class="contract-row" data-reveal="slide-right" data-reveal-delay="${Math.min(index * 70, 420)}">
       <td data-label="Select"><input class="row-select" type="checkbox" data-select-contract="${escapeHTML(item.id)}" aria-label="Select ${escapeHTML(item.vendor)} contract"${selectedContracts.has(item.id) ? " checked" : ""}></td>
       <td class="contract-cell" data-label="Vendor / contract"><button class="contract-name-button" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="vendor-logo small ${vendorColor(item.vendor)}">${escapeHTML(initials(item.vendor))}</span><span class="contract-cell-copy"><strong>${escapeHTML(item.vendor)}</strong><span>${escapeHTML(item.name)}</span></span></button></td>
       <td data-label="Owner"><span class="owner-cell">${ownerMarkup}</span></td>
@@ -289,6 +301,7 @@ function renderRegister() {
   renderKanban(results);
   renderBulkActions();
   applyRolePermissions();
+  observeScrollElements();
 }
 
 function stageClass(stage) {
@@ -327,7 +340,7 @@ function renderKanban(results) {
       <header><span class="stage-pill ${stageClass(stage)}">${escapeHTML(stage)}</span><span>${cards.length}</span></header>
       <div class="kanban-cards">${cards.map((item) => {
         const risk = getRisk(item, todayISO);
-        return `<article class="kanban-card glass" draggable="true" data-drag-contract="${escapeHTML(item.id)}">
+        return `<article class="kanban-card glass" draggable="true" data-drag-contract="${escapeHTML(item.id)}" data-reveal="scale-in">
           <button class="kanban-open" type="button" data-open-contract="${escapeHTML(item.id)}"><span class="kanban-card-top"><strong>${escapeHTML(item.vendor)}</strong>${riskPill(item)}</span><span class="kanban-contract-name">${escapeHTML(item.name)}</span><span class="kanban-card-meta">${escapeHTML(formatDate(item.renewalDate))} · ${escapeHTML(item.owner || "Unassigned")}</span><span class="kanban-risk"><span class="risk-gauge-mini ${risk.level} score-${scoreBucket(risk.score)}"></span> Risk ${risk.score}/100</span></button>
           <label class="sr-only" for="stage-${escapeHTML(item.id)}">Move ${escapeHTML(item.vendor)} to lifecycle stage</label><select class="stage-select" id="stage-${escapeHTML(item.id)}" data-stage-select="${escapeHTML(item.id)}" data-permission="lifecycle" aria-label="Move ${escapeHTML(item.vendor)} to lifecycle stage">${LIFECYCLE_STAGES.map((option) => `<option${option === stage ? " selected" : ""}>${escapeHTML(option)}</option>`).join("")}</select>
         </article>`;
@@ -465,7 +478,8 @@ function showToast(message, variant = "info") {
 }
 
 function observeScrollElements() {
-  const elements = $$(".reveal-on-scroll:not(.is-visible)");
+  prepareRevealTargets();
+  const elements = $$("[data-reveal]:not(.is-visible), .reveal-on-scroll:not(.is-visible)");
   if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     elements.forEach((element) => element.classList.add("is-visible"));
     return;
@@ -477,9 +491,25 @@ function observeScrollElements() {
         entry.target.classList.add("is-visible");
         observer.unobserve(entry.target);
       });
-    }, { threshold: 0.12, rootMargin: "0px 0px -24px 0px" });
+    }, { threshold: 0.15 });
+  } else {
+    revealObserver.disconnect();
   }
   elements.forEach((element) => revealObserver.observe(element));
+}
+
+function prepareRevealTargets() {
+  $$("[data-reveal-stagger]").forEach((container) => {
+    const step = Math.max(60, Math.min(90, Number(container.dataset.revealStaggerStep) || 75));
+    [...container.children].forEach((child, index) => {
+      if (!child.hasAttribute("data-reveal")) child.dataset.reveal = "fade-up";
+      if (!child.hasAttribute("data-reveal-delay")) child.dataset.revealDelay = String(index * step);
+    });
+  });
+  $$("[data-reveal-delay]").forEach((element) => {
+    const delay = Number.parseFloat(element.dataset.revealDelay);
+    if (Number.isFinite(delay) && delay >= 0) element.style.setProperty("--reveal-delay", `${delay}ms`);
+  });
 }
 
 function showInstallGuide(trigger) {
@@ -722,6 +752,7 @@ function navigate() {
   } else {
     window.scrollTo(0, 0);
   }
+  observeScrollElements();
 }
 
 function initializeTheme() {
@@ -975,9 +1006,32 @@ if ("serviceWorker" in navigator) {
 }
 window.addEventListener("hashchange", navigate);
 const topbar = $(".topbar");
-const updateTopbarState = () => topbar.classList.toggle("is-scrolled", window.scrollY > 10);
-window.addEventListener("scroll", updateTopbarState, { passive: true });
-updateTopbarState();
+let scrollEffectsFrame = 0;
+const updateScrollEffects = () => {
+  if (scrollEffectsFrame) return;
+  scrollEffectsFrame = requestAnimationFrame(() => {
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const scrollRange = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = scrollRange > 0 ? Math.min(1, Math.max(0, scrollTop / scrollRange)) : 0;
+    $("#scroll-progress-fill").style.transform = `scaleX(${progress})`;
+    document.body.style.setProperty("--scroll-drift-y", `${(-Math.min(scrollTop, 480) * 0.035).toFixed(2)}px`);
+    document.body.style.setProperty("--scroll-drift-reverse", `${(Math.min(scrollTop, 480) * 0.025).toFixed(2)}px`);
+    topbar.classList.toggle("is-scrolled", scrollTop > 10);
+    const backToTop = $("#back-to-top");
+    const visible = scrollTop > 600;
+    backToTop.classList.toggle("is-visible", visible);
+    backToTop.disabled = !visible;
+    backToTop.setAttribute("aria-hidden", String(!visible));
+    scrollEffectsFrame = 0;
+  });
+};
+window.addEventListener("scroll", updateScrollEffects, { passive: true });
+window.addEventListener("resize", updateScrollEffects, { passive: true });
+$("#back-to-top").addEventListener("click", () => {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) window.scrollTo(0, 0);
+  else window.scrollTo({ top: 0, behavior: "smooth" });
+});
+updateScrollEffects();
 
 let spotlightFrame = null;
 document.addEventListener("pointermove", (event) => {
@@ -1017,7 +1071,6 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-document.body.classList.add("js-ready");
 initializeTheme();
 render();
 navigate();

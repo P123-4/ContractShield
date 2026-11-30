@@ -52,13 +52,16 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(page, /category-filter/);
   assert.match(page, /risk-filter-chips/);
   assert.match(page, /toast-progress/);
+  assert.match(page, /id="scroll-progress"/);
+  assert.match(page, /id="back-to-top"/);
+  assert.match(page, /data-reveal-stagger/);
   assert.match(page, /empty-illustration/);
   assert.match(page, /theme-toggle/);
   assert.match(page, /data-open-upload/);
   assert.match(page, /id="global-search-form"/);
   assert.match(page, /id="profile-trigger"/);
-  assert.match(page, /src\/styles\.css\?v=8/);
-  assert.match(page, /src\/app\.js\?v=8/);
+  assert.match(page, /src\/styles\.css\?v=9/);
+  assert.match(page, /src\/app\.js\?v=9/);
   assert.equal([...page.matchAll(/class="stat-card glass accent-/g)].length, 4);
 
   const manifestResponse = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`);
@@ -71,7 +74,7 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   const workerResponse = await fetch(`http://127.0.0.1:${port}/service-worker.js`);
   assert.equal(workerResponse.status, 200);
   const worker = await workerResponse.text();
-  assert.match(worker, /contractshield-shell-v8/);
+  assert.match(worker, /contractshield-shell-v9/);
   assert.match(worker, /skipWaiting/);
 
   const iconResponse = await fetch(`http://127.0.0.1:${port}/icons/icon-192.png`);
@@ -89,11 +92,15 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(appScript, /function applyRolePermissions/);
   assert.match(appScript, /function countUp/);
   assert.match(appScript, /pointermove/);
-  assert.match(appScript, /updateTopbarState/);
+  assert.match(appScript, /updateScrollEffects/);
   assert.match(appScript, /function deadlineProgress/);
   assert.match(appScript, /function closeWithAnimation/);
   assert.match(appScript, /toast\.dataset\.variant/);
   assert.match(appScript, /validation-shake/);
+  assert.match(appScript, /document\.documentElement\.classList\.add\("js"\)/);
+  assert.match(appScript, /threshold: 0\.15/);
+  assert.match(appScript, /scrollEffectsFrame/);
+  assert.match(appScript, /data-exposure-scale/);
   assert.match(appScript, /Analyzing contract/);
   assert.match(appScript, /canPerformAction/);
   assert.doesNotMatch(appScript, /\bstyle\s*=/);
@@ -114,6 +121,11 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(styles, /drawer-leave/);
   assert.match(styles, /toast-countdown/);
   assert.match(styles, /skeleton-shimmer/);
+  assert.match(styles, /data-reveal="scale-in"/);
+  assert.match(styles, /animation-timeline:\s*view\(\)/);
+  assert.match(styles, /animation-timeline:\s*scroll\(root block\)/);
+  assert.match(styles, /back-to-top\.is-visible/);
+  assert.match(styles, /scroll-progress-fill/);
 
   const missingResponse = await fetch(`http://127.0.0.1:${port}/missing-file`);
   assert.equal(missingResponse.status, 404);
