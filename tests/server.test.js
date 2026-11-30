@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+async function availablePort() {
+  const socket = createServer();
+  await new Promise((resolve, reject) => {
+    socket.once("error", reject);
+    socket.listen(0, "127.0.0.1", resolve);
+  });
+  const { port } = socket.address();
+  await new Promise((resolve, reject) => socket.close((error) => error ? reject(error) : resolve()));
+  return port;
+}
+
+test("static server serves the demo with a restrictive CSP and rejects writes", async (t) => {
+  const port = await availablePort();
+  const serverPath = fileURLToPath(new URL("../server.mjs", import.meta.url));
+  const child = spawn(process.execPath, [serverPath], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: "ignore",
+  });
+  t.after(async () => {
+    if (child.exitCode !== null) return;
+    const exited = once(child, "exit");
+    child.kill();
+    await exited;
+  });
+
+  let response;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      response = await fetch(`http://127.0.0.1:${port}/`);
+      break;
+    } catch {
+      await delay(100);
+    }
+  }
+  assert.ok(response, "server should start and accept HTTP requests");
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-security-policy"), /default-src 'self'/);
+  assert.match(await response.text(), /Synthetic demo/);
+
+  const manifestResponse = await fetch(`http://127.0.0.1:${port}/manifest.webmanifest`);
+  assert.equal(manifestResponse.status, 200);
+  assert.equal(manifestResponse.headers.get("content-type").split(";")[0], "application/manifest+json");
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.display, "standalone");
+  assert.ok(manifest.icons.some((icon) => icon.purpose.includes("maskable")));
+
+  const workerResponse = await fetch(`http://127.0.0.1:${port}/service-worker.js`);
+  assert.equal(workerResponse.status, 200);
+  assert.match(await workerResponse.text(), /skipWaiting/);
+
+  const iconResponse = await fetch(`http://127.0.0.1:${port}/icons/icon-192.png`);
+  assert.equal(iconResponse.status, 200);
+  assert.equal(iconResponse.headers.get("content-type"), "image/png");
+  assert.deepEqual([...new Uint8Array(await iconResponse.arrayBuffer()).slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+
+  const moduleResponse = await fetch(`http://127.0.0.1:${port}/src/app.js`);
+  assert.equal(moduleResponse.status, 200);
+  const appScript = await moduleResponse.text();
+  assert.match(appScript, /renderDashboard/);
+  assert.match(appScript, /beforeinstallprompt/);
+  assert.doesNotMatch(appScript, /\bstyle\s*=/);
+
+  const missingResponse = await fetch(`http://127.0.0.1:${port}/missing-file`);
+  assert.equal(missingResponse.status, 404);
+  const malformedResponse = await fetch(`http://127.0.0.1:${port}/%E0%A4%A`);
+  assert.equal(malformedResponse.status, 400);
+  const writeResponse = await fetch(`http://127.0.0.1:${port}/`, { method: "POST" });
+  assert.equal(writeResponse.status, 405);
+  assert.equal(writeResponse.headers.get("allow"), "GET");
+});

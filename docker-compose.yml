@@ -1,0 +1,10 @@
+services:
+  contractshield:
+    build: .
+    ports:
+      - "4173:4173"
+    environment:
+      PORT: 4173
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
