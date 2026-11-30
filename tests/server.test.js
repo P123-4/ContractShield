@@ -63,7 +63,7 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(page, /viewport-fit=cover/);
   assert.match(page, /class="checkbox-hit-area"/);
   assert.match(page, /aria-modal="true" role="dialog" tabindex="-1"/);
-  assert.match(page, /src\/styles\.css\?v=13/);
+  assert.match(page, /src\/styles\.css\?v=14/);
   assert.match(page, /src\/app\.js\?v=11/);
   assert.equal([...page.matchAll(/class="stat-card glass accent-/g)].length, 4);
 
@@ -77,8 +77,8 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   const workerResponse = await fetch(`http://127.0.0.1:${port}/service-worker.js`);
   assert.equal(workerResponse.status, 200);
   const worker = await workerResponse.text();
-  assert.match(worker, /contractshield-shell-v13/);
-  assert.match(worker, /src\/styles\.css\?v=13/);
+  assert.match(worker, /contractshield-shell-v14/);
+  assert.match(worker, /src\/styles\.css\?v=14/);
   assert.match(worker, /src\/app\.js\?v=11/);
   assert.match(worker, /skipWaiting/);
 
@@ -145,6 +145,7 @@ test("static server serves the demo with a restrictive CSP and rejects writes", 
   assert.match(styles, /page-entering \.stats-grid/);
   assert.match(styles, /@media \(max-width: 820px\)/);
   assert.match(styles, /@media \(max-width: 740px\)[\s\S]*inset: auto 0 0/);
+  assert.match(styles, /\.page-heading > div:first-child \{\s*width: 100%; min-width: 0;\s*\}/);
   assert.match(styles, /safe-area-inset-bottom/);
   assert.match(styles, /\.table-wrap tbody tr[\s\S]*display: grid/);
   assert.match(styles, /@media \(hover: none\)/);

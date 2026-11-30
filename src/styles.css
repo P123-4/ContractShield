@@ -1145,6 +1145,7 @@ select:not(.sr-only):active { transform: scale(0.99); }
   .install-button { min-height: 1.875rem; padding: 0 var(--space-2); }
   .content { padding: var(--space-6) var(--space-4) calc(var(--space-10) + 4rem + var(--safe-area-bottom)); }
   .page-heading { align-items: flex-start; flex-direction: column; gap: var(--space-4); margin-bottom: var(--space-5); }
+  .page-heading > div:first-child { width: 100%; min-width: 0; }
   .page-heading .button { align-self: stretch; }
   .hero-heading { min-height: 0; margin-bottom: var(--space-6); }
   .hero-title { font-size: clamp(2rem, 7vw, 2.75rem); }
