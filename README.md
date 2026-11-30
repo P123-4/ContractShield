@@ -36,13 +36,15 @@ The public installable demo is published at **https://p123-4.github.io/ContractS
 
 ## What works in this demo
 
-- Search vendor, contract, owner, and clause metadata; filter the contract register.
-- Review renewal and notice deadlines, risk factors, evidence excerpts, and event history.
-- Add a contract record with a restricted PDF/DOCX filename and metadata; extracted values are explicitly marked as needing human review.
-- Edit contract owner, renewal dates, annual value, and risk-relevant terms; resolve upcoming-renewal alerts.
-- Inspect dashboard summaries and a vendor exposure rollup.
+- Explore a dark-first executive dashboard with portfolio ARR, 30/60/90-day renewal counts, pending notice windows, urgent actions, and a color-coded renewal timeline.
+- Search and filter the contract register by risk/category; sort columns, select records for bulk actions, or switch between table and lifecycle Kanban views.
+- Inspect circular risk scores, contributing factors, clause excerpts with confidence labels, deadlines, and event history in the contract drawer.
+- Browse vendor cards with aggregate annual spend, contract counts, and average risk.
+- Preview Administrator, Contract owner, Reviewer, and Viewer action permissions; these role controls are a UI demo, not authentication or a security boundary.
+- Add a contract record using a PDF/DOCX filename and metadata. The animated extraction step is explicitly simulated and flags suggestions for human verification.
+- Toggle and persist dark/light appearance; install the responsive PWA for an app-like experience.
 
-The upload interaction validates file extension and size in the browser, then keeps only the filename and entered metadata. It does **not** upload or parse file bytes. Role selection is a UI demonstration, not authentication or an authorization boundary.
+The upload interaction validates file extension and size in the browser, then keeps only the filename and entered metadata. The simulated analysis does **not** inspect, upload, or parse file bytes. Browser role selection only demonstrates UX permissions and is not an authorization boundary.
 The installed app caches only the static shell and synthetic demo; it never stores document bytes.
 
 ## Product rationale

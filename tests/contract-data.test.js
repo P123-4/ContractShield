@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addDaysISO, daysBetweenISO, getNoticeDate, getRisk, isValidISODate, makeSeedContracts } from "../src/contract-data.js";
+import { addDaysISO, canPerformAction, daysBetweenISO, getLifecycleStage, getNoticeDate, getRisk, isValidISODate, makeSeedContracts } from "../src/contract-data.js";
 
 test("date helpers validate dates and handle UTC month, year, and leap-day boundaries", () => {
   assert.equal(isValidISODate("2028-02-29"), true);
@@ -59,4 +59,26 @@ test("seed contracts are fictional, reproducible relative to today, and contain 
   assert.equal(first.length, 6);
   assert.equal(first[0].renewalDate, "2028-02-17");
   assert.equal(getNoticeDate(first[0]), "2027-12-19");
+});
+
+test("lifecycle stages prioritize explicit renewal and review states before inferred notice windows", () => {
+  const contract = { status: "Active", reviewStatus: "Reviewed", renewalDate: "2028-03-01", noticeDays: 30 };
+  assert.equal(getLifecycleStage(contract, "2028-01-31"), "In Notice Window");
+  assert.equal(getLifecycleStage(contract, "2028-01-01"), "Active");
+  assert.equal(getLifecycleStage({ ...contract, reviewStatus: "Needs review" }, "2028-01-31"), "In Review");
+  assert.equal(getLifecycleStage({ ...contract, status: "Renewed", reviewStatus: "Needs review" }, "2028-01-31"), "Renewed");
+  assert.equal(getLifecycleStage({ ...contract, lifecycleStage: "In Notice Window" }, "2028-01-01"), "In Notice Window");
+  assert.equal(getLifecycleStage({ ...contract, lifecycleStage: "Active", reviewStatus: "Needs review" }, "2028-01-31"), "In Review");
+});
+
+test("demo roles restrict write actions by responsibility", () => {
+  const owned = { owner: "Jordan Davis" };
+  const other = { owner: "Maya Chen" };
+  assert.equal(canPerformAction("Administrator", "create"), true);
+  assert.equal(canPerformAction("Contract owner", "edit", owned), true);
+  assert.equal(canPerformAction("Contract owner", "edit", other), false);
+  assert.equal(canPerformAction("Contract owner", "review", owned), false);
+  assert.equal(canPerformAction("Reviewer", "review", other), true);
+  assert.equal(canPerformAction("Reviewer", "edit", other), false);
+  assert.equal(canPerformAction("Viewer", "resolve", owned), false);
 });
