@@ -1,99 +1,52 @@
 # ContractShield
 
-ContractShield is a contract operations demo for teams that need one reliable view of vendor agreements, renewal dates, notice periods, owners, and review risk. It turns scattered contract files and calendar reminders into a searchable workflow with visible evidence and a clear next action.
+A clean, installable demo for tracking contract renewals, notice deadlines, owners, and review risk.
 
-> **Demo data only.** Every vendor, contract, value, and clause in this repository is fictional. Do not upload confidential agreements: the demo runs entirely in your browser and does not provide production authentication, server-side storage, or document extraction.
+> **Try it now:** [Open the live ContractShield app →](https://p123-4.github.io/ContractShield/)
+>
+> No account, download, or setup required.
 
-## Run the demo
+## Install it on your device
 
-Requires Node.js 20 or newer. No package installation is needed.
+- **Desktop or Android:** open the demo and select **Install app**.
+- **iPhone or iPad:** open it in Safari, tap **Share**, then **Add to Home Screen**.
+
+The app works offline after its first load. Demo changes stay in that browser on that device.
+
+## What you can explore
+
+- Portfolio overview, renewal timeline, notice windows, and urgent actions.
+- Searchable contract register with table and Kanban views.
+- Vendor spend, explainable risk scores, clause evidence, and activity history.
+- Administrator, Contract owner, Reviewer, and Viewer role previews.
+- A simulated upload/review flow using fictional contract examples.
+
+## Important demo limits
+
+All vendors, contracts, values, and clauses are fictional. Upload analysis is simulated: the demo stores the filename and entered metadata, but does not read or upload document contents. Role selection is a UI preview, not authentication. Data stays in local browser storage and does not sync. **Do not use confidential agreements or personal data.**
+
+<details>
+<summary>Run locally or run tests</summary>
+
+Requires Node.js 20 or newer. From the repository directory:
 
 ```sh
 npm run dev
 ```
 
-Open [http://localhost:4173](http://localhost:4173). The dashboard starts with synthetic records; edits and alert resolutions are kept in this browser's local storage. Use **Reset demo data** in the profile menu to restore the seed.
+Open [http://localhost:4173](http://localhost:4173). Run the tests with `npm test`; run with Docker using `docker compose up --build`.
 
-On Windows PowerShell, if script execution blocks `npm`, run `npm.cmd run dev` instead. To run locally with Docker, use the commands below.
+</details>
 
-ContractShield is installable as a Progressive Web App (PWA). On the public HTTPS demo, choose **Install app** in the header or use your browser's install option. On iPhone/iPad Safari, open the Share menu and choose **Add to Home Screen**. The app shell also works offline after it has loaded once; data stays in that device's browser and does not sync.
+<details>
+<summary>Product and developer documentation</summary>
 
-Run the focused date and risk tests with:
+- [Requirements and user stories](docs/requirements.md)
+- [Architecture and threat considerations](docs/architecture.md)
+- [Data model and ER diagram](docs/data-model.md)
+- [PostgreSQL reference schema](docs/schema.sql)
+- [Fictional case study](docs/case-study.md)
+- [Contribution guide](CONTRIBUTING.md)
+- [MIT license](LICENSE)
 
-```sh
-npm test
-```
-
-Or run it in Docker:
-
-```sh
-docker compose up --build
-```
-
-The public installable demo is published at **https://p123-4.github.io/ContractShield/**.
-
-## What works in this demo
-
-- Search vendor, contract, owner, and clause metadata; filter the contract register.
-- Review renewal and notice deadlines, risk factors, evidence excerpts, and event history.
-- Add a contract record with a restricted PDF/DOCX filename and metadata; extracted values are explicitly marked as needing human review.
-- Edit contract owner, renewal dates, annual value, and risk-relevant terms; resolve upcoming-renewal alerts.
-- Inspect dashboard summaries and a vendor exposure rollup.
-
-The upload interaction validates file extension and size in the browser, then keeps only the filename and entered metadata. It does **not** upload or parse file bytes. Role selection is a UI demonstration, not authentication or an authorization boundary.
-The installed app caches only the static shell and synthetic demo; it never stores document bytes.
-
-## Product rationale
-
-Renewal windows are easy to miss when agreements, owners, and notice rules live in separate inboxes and spreadsheets. A missed notice period can lock a company into unwanted spend; missing ownership makes it harder to review terms before the deadline. ContractShield makes the agreement, its deadlines, accountability, and review evidence visible together so teams can act early and explain what they did.
-
-## Architecture summary
-
-The current demo is a static HTML/CSS/JavaScript client served by a small Node.js server; fictional records and workflow changes live only in browser local storage. Date arithmetic and transparent risk rules are dependency-free and covered by Node tests. The production target is a React client, FastAPI service, PostgreSQL, private S3-compatible storage, OIDC, and queued workers; [docs/architecture.md](docs/architecture.md) details its APIs, threat considerations, and operational gaps. The static client is PWA-installable and can be published from this branch to GitHub Pages over HTTPS.
-
-## Fictional case study
-
-**Pinecone Labs** (fictional) had renewal terms spread across vendor PDFs and team calendars. A contract owner changed roles, and the notice deadline for a high-value analytics subscription was not visible to the procurement reviewer. In the ContractShield workflow, the agreement appears with its renewal and notice dates, an unassigned-owner/high-value risk explanation, and the clause evidence that needs confirmation. The reviewer can assign an owner, update metadata, and record a reminder resolution in the activity history. This illustrates how a shared, reviewable register can reduce the chance of an avoidable renewal; it does not claim measured customer outcomes.
-
-## Project map
-
-```text
-.
-├── index.html              # Accessible single-page demo
-├── manifest.webmanifest    # Install name, scope, and app icons
-├── service-worker.js       # Offline app-shell cache
-├── icons/                  # Fictional ContractShield app icons
-├── src/
-│   ├── app.js              # UI, local demo workflow, and rendering
-│   ├── contract-data.js    # Fictional seed records and pure business rules
-│   └── styles.css          # Responsive design system
-├── tests/
-│   └── contract-data.test.js
-├── docs/
-│   ├── architecture.md     # Current demo, production boundary, threat notes, API sketch
-│   ├── case-study.md       # Synthetic company scenario
-│   ├── data-model.md       # Entities and ER diagram
-│   ├── requirements.md     # Scope and user stories
-│   └── schema.sql          # PostgreSQL reference schema
-├── .github/
-│   ├── ISSUE_TEMPLATE/
-│   └── workflows/          # CI and GitHub Pages publishing
-├── server.mjs              # Small static-file server for local demo
-├── Dockerfile
-├── docker-compose.yml
-└── .github/workflows/pages.yml
-```
-
-## Security and production boundary
-
-The demo has no account system, backend, database connection, encryption-at-rest, background workers, external object storage, telemetry, or production deployment. Browser local storage is not secure storage. Do not use this demo with real agreements or personal data.
-
-The production direction, including role-based access, upload and parsing safeguards, audit requirements, alert scheduling, API examples, backups, and monitoring, is documented in [docs/architecture.md](docs/architecture.md). The PostgreSQL reference schema and entity relationships are in [docs/schema.sql](docs/schema.sql) and [docs/data-model.md](docs/data-model.md).
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). Please use fictional data in issues, tests, and screenshots. The project is licensed under the [MIT License](LICENSE); see [CHANGELOG.md](CHANGELOG.md) for notable changes.
-
-## Demo images
-
-No screenshots or video are included yet. Add only images generated from the synthetic demo dataset; never use customer contracts or real vendor information.
+</details>

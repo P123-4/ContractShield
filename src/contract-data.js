@@ -1,4 +1,5 @@
 export const STORAGE_KEY = "contractshield-demo-v1";
+export const LIFECYCLE_STAGES = ["In Review", "Active", "In Notice Window", "Renewed"];
 
 export function isValidISODate(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -26,6 +27,28 @@ export function daysBetweenISO(from, to) {
 export function getNoticeDate(contract) {
   if (!isValidISODate(contract.renewalDate) || !Number.isInteger(contract.noticeDays) || contract.noticeDays < 0 || contract.noticeDays > 1095) return null;
   return addDaysISO(contract.renewalDate, -contract.noticeDays);
+}
+
+export function getLifecycleStage(contract, today = new Date().toISOString().slice(0, 10)) {
+  if (contract.status === "Renewed") return "Renewed";
+  if (contract.reviewStatus !== "Reviewed") return "In Review";
+  if (LIFECYCLE_STAGES.includes(contract.lifecycleStage) && contract.lifecycleStage !== "In Review") return contract.lifecycleStage;
+  const renewalDays = daysBetweenISO(today, contract.renewalDate);
+  const noticeDate = getNoticeDate(contract);
+  const noticeDays = noticeDate ? daysBetweenISO(today, noticeDate) : null;
+  if (renewalDays !== null && renewalDays >= 0 && noticeDays !== null && noticeDays <= 0) return "In Notice Window";
+  return "Active";
+}
+
+export function canPerformAction(role, action, contract, actorName = "Jordan Davis") {
+  const normalizedRole = String(role || "").toLowerCase();
+  if (normalizedRole === "administrator") return true;
+  if (normalizedRole === "contract owner") {
+    const ownsContract = contract?.owner?.trim().toLowerCase() === actorName.toLowerCase();
+    return ownsContract && ["edit", "resolve", "lifecycle"].includes(action);
+  }
+  if (normalizedRole === "reviewer") return ["review", "resolve"].includes(action);
+  return false;
 }
 
 export function getRisk(contract, today = new Date().toISOString().slice(0, 10)) {
@@ -83,7 +106,12 @@ export function makeSeedContracts(today = new Date().toISOString().slice(0, 10))
     confidence: fields.confidence ?? 0.96,
     reviewStatus: fields.reviewStatus || "Reviewed",
     alerts: [{ id: `${fields.id}-renewal`, type: "Renewal review", resolved: false }],
-    history: [{ date: addDaysISO(today, -12), actor: fields.owner || "Jordan Davis", action: "Contract record reviewed", detail: "Key metadata and renewal terms confirmed." }],
+    history: [{
+      date: addDaysISO(today, -12),
+      actor: fields.owner || "Jordan Davis",
+      action: fields.reviewStatus === "Needs review" ? "Contract record created" : "Contract record reviewed",
+      detail: fields.reviewStatus === "Needs review" ? "Seed metadata pending human review." : "Key metadata and renewal terms confirmed.",
+    }],
   });
 
   return [
@@ -102,6 +130,7 @@ export function makeSeedContracts(today = new Date().toISOString().slice(0, 10))
     contract({
       id: "c-1029", vendor: "Juniper Works", name: "Product design services", owner: "Avery Patel",
       annualValue: 42000, renewalIn: 71, noticeDays: 45, category: "Professional services",
+      reviewStatus: "Needs review",
       documentName: "juniper-design-services.pdf",
       clauses: [{ name: "Termination", risk: "low", confidence: 0.94, evidence: "Either party may terminate for convenience on thirty (30) days' written notice." }],
     }),
