@@ -13,6 +13,18 @@ A clean, installable demo for tracking contract renewals, notice deadlines, owne
 
 The app works offline after its first load. Demo changes stay in that browser on that device.
 
+## Screenshots
+
+The screenshots show the responsive demo using fictional vendors and contract data.
+
+**Desktop overview**
+
+![ContractShield dashboard on desktop, with fictional demo data](docs/screenshots/contractshield-desktop-overview.png)
+
+**Mobile overview**
+
+![ContractShield dashboard on a phone, with fictional demo data](docs/screenshots/contractshield-mobile-overview.png)
+
 ## What you can explore
 
 - Portfolio overview, renewal timeline, notice windows, and urgent actions.
